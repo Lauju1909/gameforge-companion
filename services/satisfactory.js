@@ -182,7 +182,18 @@ function scanDirectoryRecursive(dir, ext, results = [], depth = 0) {
   return results;
 }
 
-function getOverview(savesDir, blueprintsDir, configDir) {
+function detectModLoader(installDir) {
+  if (!installDir) return { smlInstalled: false, modsDir: null };
+  const modsDir = path.join(installDir, 'FactoryGame', 'Mods');
+  const smlDir = path.join(modsDir, 'SML');
+  return {
+    smlInstalled: fs.existsSync(smlDir),
+    modsDir,
+    modsDirExists: fs.existsSync(modsDir)
+  };
+}
+
+function getOverview(savesDir, blueprintsDir, configDir, installDir = null) {
   const saves = scanDirectoryRecursive(savesDir, '.sav').sort(
     (a, b) => new Date(b.modifiedAt) - new Date(a.modifiedAt)
   );
@@ -205,6 +216,7 @@ function getOverview(savesDir, blueprintsDir, configDir) {
     blueprints: blueprints.slice(0, 40),
     backups: backups.slice(0, 30),
     profile: loadProfile(configDir),
+    modLoader: detectModLoader(installDir),
     items: ITEM_CATALOG,
     presets: CONSOLE_PRESETS
   };

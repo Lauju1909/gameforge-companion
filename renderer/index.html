@@ -91,7 +91,7 @@
             <p>Aktiviere deine Trainer-Optionen und installiere die lokale Companion-Mod direkt in deinen Factorio-Mod-Ordner.</p>
           </div>
           <div class="hero-actions">
-            <button class="btn btn-primary btn-lg" data-launch="factorio">&#9654; Spiel starten</button>
+            <button class="btn btn-primary btn-lg" data-launch="factorio">&#9654; Mit Optionen starten</button>
             <button class="btn btn-secondary" id="fac-open-mods">Mods-Ordner</button>
             <button class="btn btn-ghost" id="fac-pick-mods">Pfad aendern</button>
           </div>
@@ -247,7 +247,7 @@
             <p>Bearbeite Ressourcen direkt in deinen Kolonie-Spielstaenden (mit automatischem Backup) und steuere den Entwicklermodus.</p>
           </div>
           <div class="hero-actions">
-            <button class="btn btn-primary btn-lg" data-launch="rimworld">&#9654; Spiel starten</button>
+            <button class="btn btn-primary btn-lg" data-launch="rimworld">&#9654; Mit Optionen starten</button>
             <button class="btn btn-secondary" id="rw-open-saves">Saves-Ordner</button>
             <button class="btn btn-ghost" id="rw-pick-saves">Pfad aendern</button>
           </div>
@@ -313,9 +313,19 @@
             <p>Unbegrenzte Items, volle Container, God-Mode, kein Fallschaden und unendliche Maschinen ohne Material &amp; Produktionszeit.</p>
           </div>
           <div class="hero-actions">
-            <button class="btn btn-primary btn-lg" data-launch="satisfactory">&#9654; Spiel starten</button>
+            <button class="btn btn-primary btn-lg" data-launch="satisfactory">&#9654; Mit Optionen starten</button>
             <button class="btn btn-secondary" id="sf-open-saves">Saves-Ordner</button>
             <button class="btn btn-ghost" id="sf-pick-saves">Pfad aendern</button>
+          </div>
+        </div>
+
+        <div class="status-strip">
+          <span>Mod-Loader (SML): <strong id="sf-sml-state">Pruefe...</strong></span>
+          <div style="display:flex;align-items:center;gap:10px;">
+            <label style="display:flex;align-items:center;gap:6px;font-size:12px;cursor:pointer;">
+              <input type="checkbox" id="sf-autoBackup" checked /> Auto-Backup vor Start
+            </label>
+            <button class="btn btn-ghost btn-sm" id="sf-open-ficsit">SMM / ficsit.app oeffnen</button>
           </div>
         </div>
 

@@ -34,9 +34,28 @@ document.querySelectorAll('.game-nav-item').forEach((btn) => {
 document.querySelectorAll('[data-launch]').forEach((btn) => {
   btn.addEventListener('click', async () => {
     const gameId = btn.dataset.launch;
+    let options = {};
+    if (gameId === 'factorio') {
+      options = readFactorioForm();
+    } else if (gameId === 'rimworld') {
+      options = {
+        devMode: document.getElementById('rw-devMode').checked,
+        autoBackup: true,
+        activeSavePath: activeRimworldSave
+      };
+    } else if (gameId === 'satisfactory') {
+      options = {
+        ...readSatisfactoryForm(),
+        autoBackup: document.getElementById('sf-autoBackup').checked
+      };
+    }
+
     try {
-      const res = await window.api.games.launch(gameId);
-      showToast(`Starte ${gameId} (${res.method === 'exe' ? 'Direktstart' : 'ueber Steam'})...`, 'success');
+      const res = await window.api.games.launch({ gameId, options });
+      const summary = res.actions?.length ? ` (${res.actions.join(' • ')})` : '';
+      showToast(`Starte ${gameId}${summary}`, 'success');
+      if (gameId === 'factorio') loadFactorio();
+      if (gameId === 'satisfactory') loadSatisfactory();
     } catch (err) {
       showToast(err.message || 'Spiel konnte nicht gestartet werden.', 'error');
     }
@@ -114,6 +133,24 @@ async function loadFactorio() {
   const status = await window.api.factorio.status();
   renderFactorioStatus(status);
 }
+
+// Auto-save Factorio options whenever a toggle or slider changes
+let facSaveTimer = null;
+document.querySelectorAll('#panel-factorio input').forEach((inp) => {
+  inp.addEventListener('change', () => {
+    clearTimeout(facSaveTimer);
+    facSaveTimer = setTimeout(async () => {
+      try {
+        const status = await window.api.factorio.apply(readFactorioForm());
+        document.getElementById('fac-mod-state').textContent = status.installed
+          ? `Aktiv (v${status.modVersion}) • Auto-Sync`
+          : 'Nicht installiert';
+      } catch {
+        // ignore silent autosave errors
+      }
+    }, 250);
+  });
+});
 
 document.getElementById('fac-apply-btn').addEventListener('click', async () => {
   try {
@@ -306,6 +343,9 @@ async function loadSatisfactory() {
   document.getElementById('sf-save-count').textContent = data.saves.length;
   document.getElementById('sf-bp-count').textContent = data.blueprints.length;
   document.getElementById('sf-bak-count').textContent = data.backups.length;
+  document.getElementById('sf-sml-state').textContent = data.modLoader?.smlInstalled
+    ? 'Installiert (SML aktiv)'
+    : 'Nicht erkannt (optional ueber SMM)';
 
   const p = data.profile?.options || data.profile || {};
   document.getElementById('sf-unlimitedItems').checked = Boolean(p.unlimitedItems);
@@ -372,6 +412,21 @@ async function loadSatisfactory() {
     });
   });
 }
+
+// Auto-save Satisfactory profile on toggle change
+document.querySelectorAll('#panel-satisfactory .toggle').forEach((inp) => {
+  inp.addEventListener('change', async () => {
+    try {
+      await window.api.satisfactory.saveProfile(readSatisfactoryForm());
+    } catch {
+      // ignore silent autosave errors
+    }
+  });
+});
+
+document.getElementById('sf-open-ficsit').addEventListener('click', () => {
+  window.api.games.openUrl('https://ficsit.app/');
+});
 
 document.getElementById('sf-apply-profile').addEventListener('click', async () => {
   try {
@@ -463,6 +518,14 @@ btnApplyUpdate.addEventListener('click', async () => {
 async function refreshAll() {
   await refreshDetection();
   await Promise.all([loadFactorio(), loadRimworld(), loadSatisfactory(), loadUpdaterInfo()]);
+  // Silent background update check on app startup
+  window.api.updater.check().then((res) => {
+    if (res && res.updateAvailable) {
+      updaterStatus.textContent = res.message;
+      btnApplyUpdate.style.display = 'block';
+      showToast(res.message, 'success');
+    }
+  }).catch(() => {});
 }
 
 refreshAll();

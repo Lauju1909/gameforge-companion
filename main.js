@@ -105,11 +105,53 @@ ipcMain.handle('games:detect', () => {
   return detector.detectAllGames(settings.customPaths || {});
 });
 
-ipcMain.handle('games:launch', async (_event, gameId) => {
+ipcMain.handle('games:launch', async (_event, payload) => {
+  const gameId = typeof payload === 'string' ? payload : payload.gameId;
+  const options = typeof payload === 'object' && payload ? payload.options || {} : {};
+
   const settings = loadSettings();
   const detected = detector.detectAllGames(settings.customPaths || {});
   const game = detected[gameId];
   if (!game) throw new Error('Unbekanntes Spiel.');
+
+  const actions = [];
+
+  // Automatic pre-launch preparation per game
+  if (gameId === 'factorio') {
+    factorio.installOrUpdateMod(game.dataPaths.modsDir, options);
+    actions.push('Factorio Companion-Mod automatisch aktualisiert');
+  } else if (gameId === 'rimworld') {
+    if (typeof options.devMode === 'boolean' && fs.existsSync(game.dataPaths.prefsFile)) {
+      rimworld.setDevMode(game.dataPaths.prefsFile, options.devMode);
+      actions.push(`Dev-Mode ${options.devMode ? 'aktiviert' : 'deaktiviert'}`);
+    }
+    if (options.autoBackup && options.activeSavePath && fs.existsSync(options.activeSavePath)) {
+      rimworld.createBackup(options.activeSavePath, game.dataPaths.savesDir);
+      actions.push('Auto-Backup erstellt');
+    }
+  } else if (gameId === 'satisfactory') {
+    const saved = satisfactory.saveProfile(game.dataPaths.configDir, options);
+    satisfactory.enableConsoleInConfig(game.dataPaths.configDir);
+    actions.push('Profil gespeichert & Konsole (F6) aktiviert');
+
+    if (saved.generatedCommands.length) {
+      clipboard.writeText(saved.generatedCommands.join('\n'));
+      actions.push(`${saved.generatedCommands.length} Befehle in Zwischenablage`);
+    }
+
+    if (options.autoBackup) {
+      const ov = satisfactory.getOverview(
+        game.dataPaths.savesDir,
+        game.dataPaths.blueprintsDir,
+        game.dataPaths.configDir,
+        game.install.installDir
+      );
+      if (ov.saves.length > 0) {
+        satisfactory.backupSave(ov.saves[0].path, game.dataPaths.savesDir);
+        actions.push(`Auto-Backup (${ov.saves[0].name})`);
+      }
+    }
+  }
 
   if (game.install.found && game.install.exePath) {
     const child = spawn(game.install.exePath, [], {
@@ -118,12 +160,12 @@ ipcMain.handle('games:launch', async (_event, gameId) => {
       stdio: 'ignore'
     });
     child.unref();
-    return { method: 'exe', target: game.install.exePath };
+    return { method: 'exe', target: game.install.exePath, actions };
   }
 
   const steamUrl = `steam://rungameid/${game.install.steamAppId}`;
   await shell.openExternal(steamUrl);
-  return { method: 'steam', target: steamUrl };
+  return { method: 'steam', target: steamUrl, actions };
 });
 
 ipcMain.handle('games:openFolder', async (_event, folderPath) => {
@@ -215,7 +257,20 @@ ipcMain.handle('satisfactory:overview', () => {
   const settings = loadSettings();
   const detected = detector.detectAllGames(settings.customPaths || {});
   const paths = detected.satisfactory.dataPaths;
-  return satisfactory.getOverview(paths.savesDir, paths.blueprintsDir, paths.configDir);
+  return satisfactory.getOverview(
+    paths.savesDir,
+    paths.blueprintsDir,
+    paths.configDir,
+    detected.satisfactory.install.installDir
+  );
+});
+
+ipcMain.handle('games:openUrl', async (_event, url) => {
+  if (typeof url === 'string' && /^https:\/\//i.test(url)) {
+    await shell.openExternal(url);
+    return true;
+  }
+  return false;
 });
 
 ipcMain.handle('satisfactory:saveProfile', (_event, profile) => {

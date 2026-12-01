@@ -9,9 +9,10 @@ contextBridge.exposeInMainWorld('api', {
   },
   games: {
     detect: () => ipcRenderer.invoke('games:detect'),
-    launch: (gameId) => ipcRenderer.invoke('games:launch', gameId),
+    launch: (payload) => ipcRenderer.invoke('games:launch', payload),
     openFolder: (folderPath) => ipcRenderer.invoke('games:openFolder', folderPath),
-    pickFolder: (gameId, key) => ipcRenderer.invoke('games:pickFolder', gameId, key)
+    pickFolder: (gameId, key) => ipcRenderer.invoke('games:pickFolder', gameId, key),
+    openUrl: (url) => ipcRenderer.invoke('games:openUrl', url)
   },
   factorio: {
     status: () => ipcRenderer.invoke('factorio:status'),
