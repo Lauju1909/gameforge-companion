@@ -162,6 +162,86 @@ function maxColonistNeeds(savePath, savesDir) {
   return { backup, replacements };
 }
 
+const RW_MOD_ID = 'gameforge.companion';
+const RW_MOD_FOLDER = 'GameForgeCompanion';
+
+function getRimworldModStatus(modsDir, configDir) {
+  const modDir = modsDir ? path.join(modsDir, RW_MOD_FOLDER) : null;
+  const aboutPath = modDir ? path.join(modDir, 'About', 'About.xml') : null;
+  const modsConfigPath = configDir ? path.join(configDir, 'ModsConfig.xml') : null;
+
+  let enabledInConfig = false;
+  if (modsConfigPath && fs.existsSync(modsConfigPath)) {
+    const xml = fs.readFileSync(modsConfigPath, 'utf8');
+    enabledInConfig = xml.toLowerCase().includes(`<li>${RW_MOD_ID}</li>`);
+  }
+
+  return {
+    modsDir,
+    installed: Boolean(aboutPath && fs.existsSync(aboutPath)),
+    enabledInConfig
+  };
+}
+
+function installRimworldMod(modsDir, configDir, options = {}) {
+  if (!modsDir) {
+    throw new Error('RimWorld Mods-Ordner nicht gefunden. Bitte Installations-/Mods-Pfad auswaehlen.');
+  }
+  const modDir = path.join(modsDir, RW_MOD_FOLDER);
+  const aboutDir = path.join(modDir, 'About');
+  const patchDir = path.join(modDir, 'Patches');
+  fs.mkdirSync(aboutDir, { recursive: true });
+  fs.mkdirSync(patchDir, { recursive: true });
+
+  const aboutXml = `<?xml version="1.0" encoding="utf-8"?>
+<ModMetaData>
+  <name>GameForge Companion</name>
+  <author>GameForge Local</author>
+  <packageId>${RW_MOD_ID}</packageId>
+  <supportedVersions>
+    <li>1.4</li>
+    <li>1.5</li>
+    <li>1.6</li>
+  </supportedVersions>
+  <description>Lokale Singleplayer-Companion-Mod von GameForge Companion (5000er Stapelgroessen &amp; Sofort-Herstellung).</description>
+</ModMetaData>
+`;
+  fs.writeFileSync(path.join(aboutDir, 'About.xml'), aboutXml, 'utf8');
+
+  const ops = [];
+  if (options.bigStacks !== false) {
+    ops.push(`  <Operation Class="PatchOperationReplace">
+    <xpath>Defs/ThingDef[defName="Silver" or defName="Steel" or defName="Plasteel" or defName="Gold" or defName="ComponentIndustrial" or defName="ComponentSpacer" or defName="MedicineIndustrial" or defName="MedicineUltratech"]/stackLimit</xpath>
+    <value><stackLimit>5000</stackLimit></value>
+  </Operation>`);
+  }
+  if (options.instantCraft !== false) {
+    ops.push(`  <Operation Class="PatchOperationReplace">
+    <xpath>Defs/RecipeDef[workAmount]/workAmount</xpath>
+    <value><workAmount>10</workAmount></value>
+  </Operation>`);
+  }
+
+  const patchXml = `<?xml version="1.0" encoding="utf-8"?>
+<Patch>
+${ops.join('\n')}
+</Patch>
+`;
+  fs.writeFileSync(path.join(patchDir, 'GameForgePatches.xml'), patchXml, 'utf8');
+
+  // Enable in ModsConfig.xml if present
+  const modsConfigPath = configDir ? path.join(configDir, 'ModsConfig.xml') : null;
+  if (modsConfigPath && fs.existsSync(modsConfigPath)) {
+    let xml = fs.readFileSync(modsConfigPath, 'utf8');
+    if (!xml.toLowerCase().includes(`<li>${RW_MOD_ID}</li>`)) {
+      xml = xml.replace('</activeMods>', `    <li>${RW_MOD_ID}</li>\n  </activeMods>`);
+      fs.writeFileSync(modsConfigPath, xml, 'utf8');
+    }
+  }
+
+  return getRimworldModStatus(modsDir, configDir);
+}
+
 module.exports = {
   listSaves,
   getDevModeStatus,
@@ -169,5 +249,7 @@ module.exports = {
   createBackup,
   inspectSave,
   boostResource,
-  maxColonistNeeds
+  maxColonistNeeds,
+  getRimworldModStatus,
+  installRimworldMod
 };

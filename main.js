@@ -258,11 +258,27 @@ ipcMain.handle('rimworld:overview', () => {
   const settings = loadSettings();
   const detected = detector.detectAllGames(settings.customPaths || {});
   const paths = detected.rimworld.dataPaths;
+  const modsDir =
+    paths.modsDir ||
+    (detected.rimworld.install.installDir ? path.join(detected.rimworld.install.installDir, 'Mods') : null);
+
   return {
     savesDir: paths.savesDir,
+    modsDir,
     saves: rimworld.listSaves(paths.savesDir),
-    devMode: rimworld.getDevModeStatus(paths.prefsFile)
+    devMode: rimworld.getDevModeStatus(paths.prefsFile),
+    modStatus: rimworld.getRimworldModStatus(modsDir, paths.configDir)
   };
+});
+
+ipcMain.handle('rimworld:installMod', (_event, options) => {
+  const settings = loadSettings();
+  const detected = detector.detectAllGames(settings.customPaths || {});
+  const paths = detected.rimworld.dataPaths;
+  const modsDir =
+    paths.modsDir ||
+    (detected.rimworld.install.installDir ? path.join(detected.rimworld.install.installDir, 'Mods') : null);
+  return rimworld.installRimworldMod(modsDir, paths.configDir, options || {});
 });
 
 ipcMain.handle('rimworld:inspect', (_event, savePath) => {

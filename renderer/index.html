@@ -220,6 +220,22 @@
 
             <label class="trainer-row compact">
               <div>
+                <div class="trainer-name">Unendliche Maschinen (0 Material &amp; 0.01s Zeit)</div>
+                <div class="trainer-desc">Alle Fabriken &amp; Oefen produzieren sofort ohne Rohstoffe &amp; Strom</div>
+              </div>
+              <input type="checkbox" class="toggle" id="fac-infiniteMachines" />
+            </label>
+
+            <label class="trainer-row compact">
+              <div>
+                <div class="trainer-name">Alle Kisten/Container automatisch fuellen</div>
+                <div class="trainer-desc">Fuellt jede befuellte Kiste alle 3 Sekunden automatisch nach</div>
+              </div>
+              <input type="checkbox" class="toggle" id="fac-fillAllChests" />
+            </label>
+
+            <label class="trainer-row compact">
+              <div>
                 <div class="trainer-name">Starter-Paket beim Laden geben</div>
                 <div class="trainer-desc">Eisen, Kupfer, Stahl, Schaltkreise, Bauroboter</div>
               </div>
@@ -287,6 +303,14 @@
               </div>
               <input type="checkbox" class="toggle" id="rw-devMode" data-hotkey-slot="1" />
             </label>
+
+            <div class="divider"></div>
+
+            <div class="btn-row">
+              <button class="btn btn-primary" id="rw-install-mod-btn">Eigene RimWorld-Mod installieren (5000er Stacks + Sofort-Craft)</button>
+              <button class="btn btn-ghost" id="rw-pick-mods">Mods-Ordner</button>
+            </div>
+            <div class="updater-status" id="rw-mod-status">Mod-Status: Pruefe...</div>
 
             <div class="info-box">
               <div class="info-title">Sichere Bearbeitung</div>

@@ -30,6 +30,7 @@ contextBridge.exposeInMainWorld('api', {
   },
   rimworld: {
     overview: () => ipcRenderer.invoke('rimworld:overview'),
+    installMod: (options) => ipcRenderer.invoke('rimworld:installMod', options),
     inspect: (savePath) => ipcRenderer.invoke('rimworld:inspect', savePath),
     boostResource: (payload) => ipcRenderer.invoke('rimworld:boostResource', payload),
     maxNeeds: (savePath) => ipcRenderer.invoke('rimworld:maxNeeds', savePath),

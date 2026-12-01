@@ -147,6 +147,8 @@ function readFactorioForm() {
     noPollution: document.getElementById('fac-noPollution').checked,
     alwaysDay: document.getElementById('fac-alwaysDay').checked,
     starterPack: document.getElementById('fac-starterPack').checked,
+    infiniteMachines: document.getElementById('fac-infiniteMachines').checked,
+    fillAllChests: document.getElementById('fac-fillAllChests').checked,
     runSpeedMultiplier: Number(facSpeedInput.value)
   };
 }
@@ -167,6 +169,8 @@ function renderFactorioStatus(status) {
   document.getElementById('fac-noPollution').checked = Boolean(c.noPollution);
   document.getElementById('fac-alwaysDay').checked = Boolean(c.alwaysDay);
   document.getElementById('fac-starterPack').checked = Boolean(c.starterPack);
+  document.getElementById('fac-infiniteMachines').checked = Boolean(c.infiniteMachines);
+  document.getElementById('fac-fillAllChests').checked = Boolean(c.fillAllChests);
   facSpeedInput.value = c.runSpeedMultiplier || 1;
   facSpeedVal.textContent = `${Number(facSpeedInput.value).toFixed(1)}x`;
 }
@@ -299,6 +303,15 @@ async function loadRimworld() {
   const overview = await window.api.rimworld.overview();
   document.getElementById('rw-devMode').checked = Boolean(overview.devMode?.enabled);
 
+  const modStatusEl = document.getElementById('rw-mod-status');
+  if (overview.modStatus?.installed) {
+    modStatusEl.textContent = `Eigene Mod installiert${overview.modStatus.enabledInConfig ? ' & in ModsConfig.xml aktiv' : ''}`;
+  } else if (overview.modsDir) {
+    modStatusEl.textContent = `Mods-Ordner bereit (${overview.modsDir})`;
+  } else {
+    modStatusEl.textContent = 'Bitte einmal deinen RimWorld Mods-Ordner waehlen';
+  }
+
   rwSelect.innerHTML = '';
   if (!overview.saves.length) {
     rwSelect.innerHTML = '<option value="">Keine .rws Savegames gefunden</option>';
@@ -353,6 +366,25 @@ document.getElementById('rw-max-needs-btn').addEventListener('click', async () =
 document.getElementById('rw-open-saves').addEventListener('click', () => {
   const p = detectedGames.rimworld?.dataPaths?.savesDir;
   if (p) window.api.games.openFolder(p);
+});
+
+document.getElementById('rw-install-mod-btn').addEventListener('click', async () => {
+  try {
+    await window.api.rimworld.installMod({ bigStacks: true, instantCraft: true });
+    await loadRimworld();
+    showToast('Eigene RimWorld-Mod installiert & in ModsConfig.xml aktiviert!', 'success');
+  } catch (err) {
+    showToast(err.message || 'RimWorld-Mod konnte nicht installiert werden.', 'error');
+  }
+});
+
+document.getElementById('rw-pick-mods').addEventListener('click', async () => {
+  const updated = await window.api.games.pickFolder('rimworld', 'modsDir');
+  if (updated) {
+    detectedGames = updated;
+    await loadRimworld();
+    showToast('RimWorld Mods-Ordner gespeichert.', 'success');
+  }
 });
 
 document.getElementById('rw-pick-saves').addEventListener('click', async () => {
