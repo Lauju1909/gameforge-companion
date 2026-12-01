@@ -1,0 +1,17 @@
+{
+  "name": "gameforge-companion",
+  "version": "1.1.0",
+  "description": "Singleplayer Game Companion & Trainer UI for Satisfactory, Factorio, and RimWorld with GitHub Auto-Updater",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron ."
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Lauju1909/gameforge-companion.git"
+  },
+  "dependencies": {},
+  "devDependencies": {
+    "electron": "^35.0.0"
+  }
+}

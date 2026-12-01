@@ -1,0 +1,468 @@
+let detectedGames = {};
+let activeRimworldSave = null;
+
+function showToast(message, type = 'info') {
+  const container = document.getElementById('toast-container');
+  const el = document.createElement('div');
+  el.className = `toast ${type}`;
+  el.textContent = message;
+  container.appendChild(el);
+  setTimeout(() => el.remove(), 3500);
+}
+
+// ==================== WINDOW CONTROLS ====================
+document.getElementById('btn-min').addEventListener('click', () => window.api.window.minimize());
+document.getElementById('btn-max').addEventListener('click', () => window.api.window.maximize());
+document.getElementById('btn-close').addEventListener('click', () => window.api.window.close());
+document.getElementById('btn-pin').addEventListener('click', async () => {
+  const pinned = await window.api.window.togglePin();
+  document.getElementById('btn-pin').classList.toggle('pinned', pinned);
+  showToast(pinned ? 'Overlay-Modus aktiv (Immer im Vordergrund)' : 'Overlay-Modus deaktiviert');
+});
+
+// ==================== NAVIGATION ====================
+document.querySelectorAll('.game-nav-item').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const game = btn.dataset.game;
+    document.querySelectorAll('.game-nav-item').forEach((b) => b.classList.remove('active'));
+    btn.classList.add('active');
+    document.querySelectorAll('.game-panel').forEach((p) => p.classList.remove('active'));
+    document.getElementById(`panel-${game}`).classList.add('active');
+  });
+});
+
+document.querySelectorAll('[data-launch]').forEach((btn) => {
+  btn.addEventListener('click', async () => {
+    const gameId = btn.dataset.launch;
+    try {
+      const res = await window.api.games.launch(gameId);
+      showToast(`Starte ${gameId} (${res.method === 'exe' ? 'Direktstart' : 'ueber Steam'})...`, 'success');
+    } catch (err) {
+      showToast(err.message || 'Spiel konnte nicht gestartet werden.', 'error');
+    }
+  });
+});
+
+// ==================== GAME DETECTION ====================
+async function refreshDetection() {
+  detectedGames = await window.api.games.detect();
+  for (const id of ['factorio', 'rimworld', 'satisfactory']) {
+    const g = detectedGames[id];
+    const statusEl = document.getElementById(`status-${id}`);
+    const dotEl = document.getElementById(`dot-${id}`);
+    if (g.install.found) {
+      statusEl.textContent = 'Installiert (Lokal)';
+      dotEl.classList.add('online');
+    } else if (g.dataExists) {
+      statusEl.textContent = 'Spielstaende gefunden';
+      dotEl.classList.add('online');
+    } else {
+      statusEl.textContent = 'Bereit (Steam-Start)';
+      dotEl.classList.remove('online');
+    }
+  }
+}
+
+document.getElementById('btn-rescan').addEventListener('click', async () => {
+  await refreshAll();
+  showToast('Alle Spiele und Ordner wurden neu gescannt.', 'success');
+});
+
+// ==================== FACTORIO ====================
+const facSpeedInput = document.getElementById('fac-runSpeed');
+const facSpeedVal = document.getElementById('fac-speed-val');
+facSpeedInput.addEventListener('input', () => {
+  facSpeedVal.textContent = `${Number(facSpeedInput.value).toFixed(1)}x`;
+});
+
+function readFactorioForm() {
+  return {
+    godMode: document.getElementById('fac-godMode').checked,
+    cheatMode: document.getElementById('fac-cheatMode').checked,
+    instantCraft: document.getElementById('fac-instantCraft').checked,
+    instantMine: document.getElementById('fac-instantMine').checked,
+    longReach: document.getElementById('fac-longReach').checked,
+    researchAll: document.getElementById('fac-researchAll').checked,
+    noPollution: document.getElementById('fac-noPollution').checked,
+    alwaysDay: document.getElementById('fac-alwaysDay').checked,
+    starterPack: document.getElementById('fac-starterPack').checked,
+    runSpeedMultiplier: Number(facSpeedInput.value)
+  };
+}
+
+function renderFactorioStatus(status) {
+  document.getElementById('fac-mod-state').textContent = status.installed
+    ? `Aktiv (v${status.modVersion})`
+    : 'Nicht installiert';
+  document.getElementById('fac-mods-path').textContent = status.modsDir;
+
+  const c = status.config || {};
+  document.getElementById('fac-godMode').checked = Boolean(c.godMode);
+  document.getElementById('fac-cheatMode').checked = Boolean(c.cheatMode);
+  document.getElementById('fac-instantCraft').checked = Boolean(c.instantCraft);
+  document.getElementById('fac-instantMine').checked = Boolean(c.instantMine);
+  document.getElementById('fac-longReach').checked = Boolean(c.longReach);
+  document.getElementById('fac-researchAll').checked = Boolean(c.researchAll);
+  document.getElementById('fac-noPollution').checked = Boolean(c.noPollution);
+  document.getElementById('fac-alwaysDay').checked = Boolean(c.alwaysDay);
+  document.getElementById('fac-starterPack').checked = Boolean(c.starterPack);
+  facSpeedInput.value = c.runSpeedMultiplier || 1;
+  facSpeedVal.textContent = `${Number(facSpeedInput.value).toFixed(1)}x`;
+}
+
+async function loadFactorio() {
+  const status = await window.api.factorio.status();
+  renderFactorioStatus(status);
+}
+
+document.getElementById('fac-apply-btn').addEventListener('click', async () => {
+  try {
+    const status = await window.api.factorio.apply(readFactorioForm());
+    renderFactorioStatus(status);
+    showToast('Factorio Companion-Mod erfolgreich installiert & aktiviert!', 'success');
+  } catch (err) {
+    showToast(err.message || 'Fehler beim Installieren der Mod.', 'error');
+  }
+});
+
+document.getElementById('fac-uninstall-btn').addEventListener('click', async () => {
+  try {
+    const status = await window.api.factorio.uninstall();
+    renderFactorioStatus(status);
+    showToast('Factorio Companion-Mod wurde entfernt.');
+  } catch (err) {
+    showToast(err.message || 'Fehler beim Entfernen.', 'error');
+  }
+});
+
+document.getElementById('fac-open-mods').addEventListener('click', () => {
+  const p = detectedGames.factorio?.dataPaths?.modsDir;
+  if (p) window.api.games.openFolder(p);
+});
+
+document.getElementById('fac-pick-mods').addEventListener('click', async () => {
+  const updated = await window.api.games.pickFolder('factorio', 'modsDir');
+  if (updated) {
+    detectedGames = updated;
+    await loadFactorio();
+    showToast('Factorio Mods-Ordner aktualisiert.', 'success');
+  }
+});
+
+// ==================== RIMWORLD ====================
+const rwSelect = document.getElementById('rw-save-select');
+
+function renderRimworldResources(inspection) {
+  const list = document.getElementById('rw-resource-list');
+  const pill = document.getElementById('rw-active-save-pill');
+
+  if (!inspection) {
+    pill.textContent = 'Kein Save gewaehlt';
+    list.innerHTML = '<div class="empty-state">Waehle links ein RimWorld-Savegame aus.</div>';
+    return;
+  }
+
+  pill.textContent = inspection.saveName;
+  list.innerHTML = '';
+
+  for (const [defName, info] of Object.entries(inspection.resources)) {
+    const row = document.createElement('div');
+    row.className = 'resource-row';
+    row.innerHTML = `
+      <div>
+        <div class="resource-name">${info.label}</div>
+        <div class="resource-count">Aktuell: <strong>${info.total.toLocaleString('de-DE')}</strong> (${info.stacks} Stapel)</div>
+      </div>
+      <div class="resource-actions">
+        <button class="btn btn-secondary btn-sm" data-boost="${defName}" data-amt="500">+500</button>
+        <button class="btn btn-primary btn-sm" data-boost="${defName}" data-amt="5000">+5.000</button>
+      </div>
+    `;
+    list.appendChild(row);
+  }
+
+  list.querySelectorAll('[data-boost]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      if (!activeRimworldSave) return;
+      const defName = btn.dataset.boost;
+      const amount = Number(btn.dataset.amt);
+      try {
+        const res = await window.api.rimworld.boostResource({
+          savePath: activeRimworldSave,
+          defName,
+          amount
+        });
+        renderRimworldResources(res.inspection);
+        showToast(`+${amount} ${defName} hinzugefuegt (Backup erstellt)!`, 'success');
+      } catch (err) {
+        showToast(err.message || 'Ressource konnte nicht bearbeitet werden.', 'error');
+      }
+    });
+  });
+}
+
+async function inspectSelectedRimworldSave() {
+  const savePath = rwSelect.value;
+  activeRimworldSave = savePath || null;
+  if (!savePath) {
+    renderRimworldResources(null);
+    return;
+  }
+  try {
+    const inspection = await window.api.rimworld.inspect(savePath);
+    renderRimworldResources(inspection);
+  } catch (err) {
+    showToast(err.message || 'Savegame konnte nicht gelesen werden.', 'error');
+  }
+}
+
+async function loadRimworld() {
+  const overview = await window.api.rimworld.overview();
+  document.getElementById('rw-devMode').checked = Boolean(overview.devMode?.enabled);
+
+  rwSelect.innerHTML = '';
+  if (!overview.saves.length) {
+    rwSelect.innerHTML = '<option value="">Keine .rws Savegames gefunden</option>';
+    activeRimworldSave = null;
+    renderRimworldResources(null);
+    return;
+  }
+
+  for (const s of overview.saves) {
+    const opt = document.createElement('option');
+    opt.value = s.path;
+    opt.textContent = `${s.name} (${s.sizeMB} MB)`;
+    rwSelect.appendChild(opt);
+  }
+
+  await inspectSelectedRimworldSave();
+}
+
+rwSelect.addEventListener('change', inspectSelectedRimworldSave);
+document.getElementById('rw-refresh').addEventListener('click', loadRimworld);
+
+document.getElementById('rw-devMode').addEventListener('change', async (e) => {
+  try {
+    await window.api.rimworld.setDevMode(e.target.checked);
+    showToast(e.target.checked ? 'RimWorld Dev-Mode aktiviert!' : 'RimWorld Dev-Mode deaktiviert.', 'success');
+  } catch (err) {
+    e.target.checked = !e.target.checked;
+    showToast(err.message || 'Prefs.xml konnte nicht geaendert werden.', 'error');
+  }
+});
+
+document.getElementById('rw-backup-btn').addEventListener('click', async () => {
+  if (!activeRimworldSave) return showToast('Bitte zuerst ein Savegame waehlen.', 'error');
+  try {
+    const res = await window.api.rimworld.backup(activeRimworldSave);
+    showToast(`Backup erstellt: ${res.backupName}`, 'success');
+  } catch (err) {
+    showToast(err.message || 'Backup fehlgeschlagen.', 'error');
+  }
+});
+
+document.getElementById('rw-max-needs-btn').addEventListener('click', async () => {
+  if (!activeRimworldSave) return showToast('Bitte zuerst ein Savegame waehlen.', 'error');
+  try {
+    const res = await window.api.rimworld.maxNeeds(activeRimworldSave);
+    showToast(`Kolonisten-Beduerfnisse aufgefuellt (${res.replacements} Werte, Backup erstellt)!`, 'success');
+  } catch (err) {
+    showToast(err.message || 'Fehler beim Auffuellen.', 'error');
+  }
+});
+
+document.getElementById('rw-open-saves').addEventListener('click', () => {
+  const p = detectedGames.rimworld?.dataPaths?.savesDir;
+  if (p) window.api.games.openFolder(p);
+});
+
+document.getElementById('rw-pick-saves').addEventListener('click', async () => {
+  const updated = await window.api.games.pickFolder('rimworld', 'savesDir');
+  if (updated) {
+    detectedGames = updated;
+    await loadRimworld();
+    showToast('RimWorld Saves-Ordner aktualisiert.', 'success');
+  }
+});
+
+// ==================== SATISFACTORY ====================
+function readSatisfactoryForm() {
+  const extra = document.getElementById('sf-flightMode').checked;
+  return {
+    unlimitedItems: document.getElementById('sf-unlimitedItems').checked,
+    fillAllContainers: document.getElementById('sf-fillAllContainers').checked,
+    godMode: document.getElementById('sf-godMode').checked,
+    noFallDamage: document.getElementById('sf-noFallDamage').checked,
+    infiniteMachines: document.getElementById('sf-infiniteMachines').checked,
+    flightMode: extra,
+    noPower: extra,
+    unlockAll: extra
+  };
+}
+
+async function loadSatisfactory() {
+  const data = await window.api.satisfactory.overview();
+
+  document.getElementById('sf-save-count').textContent = data.saves.length;
+  document.getElementById('sf-bp-count').textContent = data.blueprints.length;
+  document.getElementById('sf-bak-count').textContent = data.backups.length;
+
+  const p = data.profile?.options || data.profile || {};
+  document.getElementById('sf-unlimitedItems').checked = Boolean(p.unlimitedItems);
+  document.getElementById('sf-fillAllContainers').checked = Boolean(p.fillAllContainers);
+  document.getElementById('sf-godMode').checked = Boolean(p.godMode);
+  document.getElementById('sf-noFallDamage').checked = Boolean(p.noFallDamage);
+  document.getElementById('sf-infiniteMachines').checked = Boolean(p.infiniteMachines);
+  document.getElementById('sf-flightMode').checked = Boolean(p.flightMode);
+
+  const itemsEl = document.getElementById('sf-items-list');
+  itemsEl.innerHTML = '';
+  for (const item of data.items || []) {
+    const row = document.createElement('div');
+    row.className = 'resource-row';
+    row.innerHTML = `
+      <div>
+        <div class="resource-name">${item.name}</div>
+        <div class="resource-count">${item.id}</div>
+      </div>
+      <div class="resource-actions">
+        <button class="btn btn-secondary btn-sm" data-give="!give ${item.id} ${item.stack}">+${item.stack}</button>
+        <button class="btn btn-primary btn-sm" data-give="!give ${item.id} 99999">Max</button>
+      </div>
+    `;
+    itemsEl.appendChild(row);
+  }
+
+  itemsEl.querySelectorAll('[data-give]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      await window.api.satisfactory.copyCommand(btn.dataset.give);
+      showToast(`Spawner-Befehl kopiert: ${btn.dataset.give}`, 'success');
+    });
+  });
+
+  const savesEl = document.getElementById('sf-saves-list');
+  if (!data.saves.length) {
+    savesEl.innerHTML = '<div class="empty-state">Keine Satisfactory-Savegames gefunden. Klicke oben auf "Pfad aendern", falls dein Ordner woanders liegt.</div>';
+    return;
+  }
+
+  savesEl.innerHTML = '';
+  for (const s of data.saves) {
+    const row = document.createElement('div');
+    row.className = 'save-row';
+    row.innerHTML = `
+      <div>
+        <div class="save-name">${s.name}</div>
+        <div class="save-meta">${s.sizeMB} MB &middot; ${new Date(s.modifiedAt).toLocaleString('de-DE')}</div>
+      </div>
+      <button class="btn btn-secondary btn-sm" data-sf-backup="${s.path}">Backup</button>
+    `;
+    savesEl.appendChild(row);
+  }
+
+  savesEl.querySelectorAll('[data-sf-backup]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      try {
+        const res = await window.api.satisfactory.backup(btn.dataset.sfBackup);
+        showToast(`Satisfactory Backup erstellt: ${res.backupName}`, 'success');
+        await loadSatisfactory();
+      } catch (err) {
+        showToast(err.message || 'Backup fehlgeschlagen.', 'error');
+      }
+    });
+  });
+}
+
+document.getElementById('sf-apply-profile').addEventListener('click', async () => {
+  try {
+    const res = await window.api.satisfactory.saveProfile(readSatisfactoryForm());
+    const count = res.generatedCommands.length;
+    showToast(
+      count
+        ? `Satisfactory-Profil gespeichert & ${count} Befehle in Zwischenablage kopiert!`
+        : 'Satisfactory-Profil gespeichert (alle Optionen aus).',
+      'success'
+    );
+  } catch (err) {
+    showToast(err.message || 'Profil konnte nicht gespeichert werden.', 'error');
+  }
+});
+
+document.getElementById('sf-enable-console').addEventListener('click', async () => {
+  try {
+    const res = await window.api.satisfactory.enableConsole();
+    showToast(`Konsole in Input.ini freigeschaltet (Taste: ${res.consoleKey})!`, 'success');
+  } catch (err) {
+    showToast(err.message || 'Input.ini konnte nicht geschrieben werden.', 'error');
+  }
+});
+
+document.getElementById('sf-refresh').addEventListener('click', loadSatisfactory);
+document.getElementById('sf-open-saves').addEventListener('click', () => {
+  const p = detectedGames.satisfactory?.dataPaths?.savesDir;
+  if (p) window.api.games.openFolder(p);
+});
+document.getElementById('sf-pick-saves').addEventListener('click', async () => {
+  const updated = await window.api.games.pickFolder('satisfactory', 'savesDir');
+  if (updated) {
+    detectedGames = updated;
+    await loadSatisfactory();
+    showToast('Satisfactory Saves-Ordner aktualisiert.', 'success');
+  }
+});
+
+// ==================== GITHUB UPDATER ====================
+const versionPill = document.getElementById('app-version-pill');
+const updaterStatus = document.getElementById('updater-status');
+const btnCheckUpdate = document.getElementById('btn-check-update');
+const btnApplyUpdate = document.getElementById('btn-apply-update');
+
+async function loadUpdaterInfo() {
+  try {
+    const info = await window.api.updater.info();
+    versionPill.textContent = `v${info.version}`;
+    updaterStatus.textContent = info.configured
+      ? `GitHub verbunden (${info.localCommit || 'lokal'})`
+      : 'Noch kein GitHub-Repo verbunden';
+  } catch {
+    updaterStatus.textContent = 'Updater bereit';
+  }
+}
+
+btnCheckUpdate.addEventListener('click', async () => {
+  btnCheckUpdate.disabled = true;
+  updaterStatus.textContent = 'Pruefe GitHub...';
+  try {
+    const res = await window.api.updater.check();
+    updaterStatus.textContent = res.message;
+    btnApplyUpdate.style.display = res.updateAvailable ? 'block' : 'none';
+    showToast(res.message, res.updateAvailable ? 'success' : 'info');
+  } catch (err) {
+    updaterStatus.textContent = 'Fehler beim Update-Check';
+    showToast(err.message || 'GitHub-Update-Pruefung fehlgeschlagen.', 'error');
+  } finally {
+    btnCheckUpdate.disabled = false;
+  }
+});
+
+btnApplyUpdate.addEventListener('click', async () => {
+  btnApplyUpdate.disabled = true;
+  updaterStatus.textContent = 'Lade Update von GitHub...';
+  try {
+    const res = await window.api.updater.apply();
+    showToast(`Auf v${res.version} (${res.commit}) aktualisiert! Starte neu...`, 'success');
+    setTimeout(() => window.api.updater.relaunch(), 1000);
+  } catch (err) {
+    btnApplyUpdate.disabled = false;
+    updaterStatus.textContent = 'Update fehlgeschlagen';
+    showToast(err.message || 'Update konnte nicht installiert werden.', 'error');
+  }
+});
+
+// ==================== INIT ====================
+async function refreshAll() {
+  await refreshDetection();
+  await Promise.all([loadFactorio(), loadRimworld(), loadSatisfactory(), loadUpdaterInfo()]);
+}
+
+refreshAll();

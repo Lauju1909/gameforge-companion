@@ -1,0 +1,450 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GameForge Companion</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- Custom Titlebar -->
+  <header class="titlebar">
+    <div class="titlebar-brand">
+      <div class="brand-logo">GF</div>
+      <div class="brand-text">
+        <span class="brand-name">GameForge</span>
+        <span class="brand-tag">COMPANION</span>
+      </div>
+    </div>
+
+    <div class="titlebar-center">
+      <span class="shortcut-pill" title="Fenster jederzeit ein-/ausblenden">Overlay: Strg + Shift + O</span>
+    </div>
+
+    <div class="titlebar-actions">
+      <button id="btn-pin" class="tb-btn tb-pin" title="Immer im Vordergrund (Overlay-Modus)">
+        <span class="pin-dot"></span> Pin
+      </button>
+      <button id="btn-min" class="tb-btn" title="Minimieren">&#8211;</button>
+      <button id="btn-max" class="tb-btn" title="Maximieren">&#9633;</button>
+      <button id="btn-close" class="tb-btn tb-close" title="Schliessen">&#10005;</button>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <div class="app-shell">
+    <!-- Sidebar -->
+    <aside class="sidebar">
+      <div class="sidebar-section-label">DEINE SPIELE</div>
+      <nav class="game-nav">
+        <button class="game-nav-item active" data-game="factorio">
+          <div class="game-icon factorio-bg">FA</div>
+          <div class="game-nav-info">
+            <div class="game-nav-title">Factorio</div>
+            <div class="game-nav-sub" id="status-factorio">Pruefe...</div>
+          </div>
+          <span class="status-dot" id="dot-factorio"></span>
+        </button>
+
+        <button class="game-nav-item" data-game="rimworld">
+          <div class="game-icon rimworld-bg">RW</div>
+          <div class="game-nav-info">
+            <div class="game-nav-title">RimWorld</div>
+            <div class="game-nav-sub" id="status-rimworld">Pruefe...</div>
+          </div>
+          <span class="status-dot" id="dot-rimworld"></span>
+        </button>
+
+        <button class="game-nav-item" data-game="satisfactory">
+          <div class="game-icon satisfactory-bg">SF</div>
+          <div class="game-nav-info">
+            <div class="game-nav-title">Satisfactory</div>
+            <div class="game-nav-sub" id="status-satisfactory">Pruefe...</div>
+          </div>
+          <span class="status-dot" id="dot-satisfactory"></span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="updater-box">
+          <div class="updater-top">
+            <span class="updater-title">GitHub Updater</span>
+            <span class="pill" id="app-version-pill">v1.1.0</span>
+          </div>
+          <div class="updater-status" id="updater-status">Bereit zum Pruefen</div>
+          <button id="btn-check-update" class="btn btn-secondary btn-sm btn-full">Nach Updates suchen</button>
+          <button id="btn-apply-update" class="btn btn-primary btn-sm btn-full" style="display:none;">Jetzt updaten &amp; neu starten</button>
+        </div>
+        <button id="btn-rescan" class="btn btn-ghost btn-full">Spiele neu scannen</button>
+        <div class="sidebar-hint">100% lokal &amp; privat. Automatische Backups vor Save-Aenderungen.</div>
+      </div>
+    </aside>
+
+    <!-- Main View -->
+    <main class="content">
+      <!-- ==================== FACTORIO PANEL ==================== -->
+      <section class="game-panel active" id="panel-factorio">
+        <div class="hero hero-factorio">
+          <div class="hero-left">
+            <span class="hero-badge">LIVE COMPANION MOD</span>
+            <h1>Factorio</h1>
+            <p>Aktiviere deine Trainer-Optionen und installiere die lokale Companion-Mod direkt in deinen Factorio-Mod-Ordner.</p>
+          </div>
+          <div class="hero-actions">
+            <button class="btn btn-primary btn-lg" data-launch="factorio">&#9654; Spiel starten</button>
+            <button class="btn btn-secondary" id="fac-open-mods">Mods-Ordner</button>
+            <button class="btn btn-ghost" id="fac-pick-mods">Pfad aendern</button>
+          </div>
+        </div>
+
+        <div class="status-strip" id="fac-status-strip">
+          <span>Mod-Status: <strong id="fac-mod-state">Wird geladen...</strong></span>
+          <span class="mono-path" id="fac-mods-path"></span>
+        </div>
+
+        <div class="panel-grid">
+          <div class="card">
+            <div class="card-header">
+              <h2>Trainer-Optionen</h2>
+              <span class="pill">Lua API</span>
+            </div>
+
+            <div class="trainer-list">
+              <label class="trainer-row">
+                <div class="trainer-meta">
+                  <span class="hotkey">F1</span>
+                  <div>
+                    <div class="trainer-name">God-Mode (Unverwundbar)</div>
+                    <div class="trainer-desc">Charakter nimmt keinen Schaden durch Beisser oder Zuege</div>
+                  </div>
+                </div>
+                <input type="checkbox" class="toggle" id="fac-godMode" />
+              </label>
+
+              <label class="trainer-row">
+                <div class="trainer-meta">
+                  <span class="hotkey">F2</span>
+                  <div>
+                    <div class="trainer-name">Cheat-Mode (Kostenloses Crafting)</div>
+                    <div class="trainer-desc">Alle Rezepte sofort und ohne Materialkosten herstellen</div>
+                  </div>
+                </div>
+                <input type="checkbox" class="toggle" id="fac-cheatMode" />
+              </label>
+
+              <label class="trainer-row">
+                <div class="trainer-meta">
+                  <span class="hotkey">F3</span>
+                  <div>
+                    <div class="trainer-name">Sofort-Crafting (x1000)</div>
+                    <div class="trainer-desc">Hand-Crafting wird nahezu augenblicklich abgeschlossen</div>
+                  </div>
+                </div>
+                <input type="checkbox" class="toggle" id="fac-instantCraft" />
+              </label>
+
+              <label class="trainer-row">
+                <div class="trainer-meta">
+                  <span class="hotkey">F4</span>
+                  <div>
+                    <div class="trainer-name">Sofort-Abbau (x1000)</div>
+                    <div class="trainer-desc">Erze, Baeume und Gebaeude sofort abbauen</div>
+                  </div>
+                </div>
+                <input type="checkbox" class="toggle" id="fac-instantMine" />
+              </label>
+
+              <label class="trainer-row">
+                <div class="trainer-meta">
+                  <span class="hotkey">F5</span>
+                  <div>
+                    <div class="trainer-name">Mega-Reichweite (Long Reach)</div>
+                    <div class="trainer-desc">Ueber den gesamten sichtbaren Bildschirm bauen &amp; oeffnen</div>
+                  </div>
+                </div>
+                <input type="checkbox" class="toggle" id="fac-longReach" />
+              </label>
+
+              <label class="trainer-row">
+                <div class="trainer-meta">
+                  <span class="hotkey">F6</span>
+                  <div>
+                    <div class="trainer-name">Alle Technologien freischalten</div>
+                    <div class="trainer-desc">Erforscht automatisch den kompletten Tech-Tree</div>
+                  </div>
+                </div>
+                <input type="checkbox" class="toggle" id="fac-researchAll" />
+              </label>
+
+              <label class="trainer-row">
+                <div class="trainer-meta">
+                  <span class="hotkey">F7</span>
+                  <div>
+                    <div class="trainer-name">Keine Umweltverschmutzung</div>
+                    <div class="trainer-desc">Entfernt laufend Pollution (keine Beisser-Angriffe)</div>
+                  </div>
+                </div>
+                <input type="checkbox" class="toggle" id="fac-noPollution" />
+              </label>
+
+              <label class="trainer-row">
+                <div class="trainer-meta">
+                  <span class="hotkey">F8</span>
+                  <div>
+                    <div class="trainer-name">Immer Tag + Starter-Paket</div>
+                    <div class="trainer-desc">Dauerhaftes Tageslicht &amp; 500 Eisen/Kupfer + 50 Bauroboter</div>
+                  </div>
+                </div>
+                <input type="checkbox" class="toggle" id="fac-alwaysDay" />
+              </label>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h2>Geschwindigkeit &amp; Steuerung</h2>
+              <span class="pill">Aktivierung</span>
+            </div>
+
+            <div class="slider-box">
+              <div class="slider-top">
+                <span>Laufgeschwindigkeit</span>
+                <strong id="fac-speed-val">1.0x</strong>
+              </div>
+              <input type="range" id="fac-runSpeed" min="1" max="5" step="0.5" value="1" />
+              <div class="slider-scale"><span>1x Normal</span><span>3x Schnell</span><span>5x Turbo</span></div>
+            </div>
+
+            <label class="trainer-row compact">
+              <div>
+                <div class="trainer-name">Starter-Paket beim Laden geben</div>
+                <div class="trainer-desc">Eisen, Kupfer, Stahl, Schaltkreise, Bauroboter</div>
+              </div>
+              <input type="checkbox" class="toggle" id="fac-starterPack" />
+            </label>
+
+            <div class="action-stack">
+              <button class="btn btn-primary btn-full" id="fac-apply-btn">Trainer-Mod installieren / aktualisieren</button>
+              <button class="btn btn-danger btn-full" id="fac-uninstall-btn">Companion-Mod entfernen</button>
+            </div>
+
+            <div class="info-box">
+              <div class="info-title">In-Game Chat-Befehle</div>
+              <p>Nach dem Aktivieren stehen im Factorio-Chat folgende Befehle bereit:</p>
+              <code>/gf-apply</code> &ndash; Einstellungen sofort erneut anwenden<br />
+              <code>/gf-starter</code> &ndash; Starter-Ressourcenpaket erhalten
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== RIMWORLD PANEL ==================== -->
+      <section class="game-panel" id="panel-rimworld">
+        <div class="hero hero-rimworld">
+          <div class="hero-left">
+            <span class="hero-badge">SAVE-EDITOR &amp; DEV-MODE</span>
+            <h1>RimWorld</h1>
+            <p>Bearbeite Ressourcen direkt in deinen Kolonie-Spielstaenden (mit automatischem Backup) und steuere den Entwicklermodus.</p>
+          </div>
+          <div class="hero-actions">
+            <button class="btn btn-primary btn-lg" data-launch="rimworld">&#9654; Spiel starten</button>
+            <button class="btn btn-secondary" id="rw-open-saves">Saves-Ordner</button>
+            <button class="btn btn-ghost" id="rw-pick-saves">Pfad aendern</button>
+          </div>
+        </div>
+
+        <div class="panel-grid">
+          <div class="card">
+            <div class="card-header">
+              <h2>Savegame &amp; Schnell-Aktionen</h2>
+              <button class="btn btn-ghost btn-sm" id="rw-refresh">Aktualisieren</button>
+            </div>
+
+            <div class="form-group">
+              <label for="rw-save-select">Aktives Savegame (.rws)</label>
+              <select id="rw-save-select" class="select-input">
+                <option value="">Keine Savegames gefunden...</option>
+              </select>
+            </div>
+
+            <div class="btn-row">
+              <button class="btn btn-secondary" id="rw-backup-btn">Backup erstellen</button>
+              <button class="btn btn-primary" id="rw-max-needs-btn">Kolonisten-Beduerfnisse 100%</button>
+            </div>
+
+            <div class="divider"></div>
+
+            <label class="trainer-row">
+              <div class="trainer-meta">
+                <span class="hotkey">DEV</span>
+                <div>
+                  <div class="trainer-name">RimWorld Entwicklermodus (Prefs.xml)</div>
+                  <div class="trainer-desc">Schaltet God-Mode, Sofort-Bauen &amp; Spawn-Menue im Spiel frei</div>
+                </div>
+              </div>
+              <input type="checkbox" class="toggle" id="rw-devMode" />
+            </label>
+
+            <div class="info-box">
+              <div class="info-title">Sichere Bearbeitung</div>
+              <p>Vor jeder Aenderung wird automatisch eine Kopie im Ordner <code>_GameForge_Backups</code> angelegt. Speichere im Spiel, bearbeite hier und lade den Spielstand neu.</p>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h2>Ressourcen-Booster</h2>
+              <span class="pill" id="rw-active-save-pill">Kein Save gewaehlt</span>
+            </div>
+
+            <div class="resource-list" id="rw-resource-list">
+              <div class="empty-state">Waehle links ein RimWorld-Savegame aus, um Silber, Stahl, Bauteile und Medizin zu bearbeiten.</div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== SATISFACTORY PANEL ==================== -->
+      <section class="game-panel" id="panel-satisfactory">
+        <div class="hero hero-satisfactory">
+          <div class="hero-left">
+            <span class="hero-badge">TRAINER, ITEM-SPAWNER &amp; SAVE-MANAGER</span>
+            <h1>Satisfactory</h1>
+            <p>Unbegrenzte Items, volle Container, God-Mode, kein Fallschaden und unendliche Maschinen ohne Material &amp; Produktionszeit.</p>
+          </div>
+          <div class="hero-actions">
+            <button class="btn btn-primary btn-lg" data-launch="satisfactory">&#9654; Spiel starten</button>
+            <button class="btn btn-secondary" id="sf-open-saves">Saves-Ordner</button>
+            <button class="btn btn-ghost" id="sf-pick-saves">Pfad aendern</button>
+          </div>
+        </div>
+
+        <div class="panel-grid">
+          <div class="card">
+            <div class="card-header">
+              <h2>Satisfactory Trainer-Optionen</h2>
+              <span class="pill">AGS / Pak Utility</span>
+            </div>
+
+            <div class="trainer-list">
+              <label class="trainer-row">
+                <div class="trainer-meta">
+                  <span class="hotkey">F1</span>
+                  <div>
+                    <div class="trainer-name">Unbegrenzte Items (Kein Verbrauch)</div>
+                    <div class="trainer-desc">Kostenlos bauen &amp; unbegrenzt Gegenstaende ins Inventar holen</div>
+                  </div>
+                </div>
+                <input type="checkbox" class="toggle" id="sf-unlimitedItems" />
+              </label>
+
+              <label class="trainer-row">
+                <div class="trainer-meta">
+                  <span class="hotkey">F2</span>
+                  <div>
+                    <div class="trainer-name">Alle Container voll mit Items</div>
+                    <div class="trainer-desc">Fuellt Lagercontainer vollstaendig mit ausgewaehlten Items auf</div>
+                  </div>
+                </div>
+                <input type="checkbox" class="toggle" id="sf-fillAllContainers" />
+              </label>
+
+              <label class="trainer-row">
+                <div class="trainer-meta">
+                  <span class="hotkey">F3</span>
+                  <div>
+                    <div class="trainer-name">God-Mode (Unverwundbar)</div>
+                    <div class="trainer-desc">Kein Schaden durch Gegner, Gas, Strahlung oder Explosionen</div>
+                  </div>
+                </div>
+                <input type="checkbox" class="toggle" id="sf-godMode" />
+              </label>
+
+              <label class="trainer-row">
+                <div class="trainer-meta">
+                  <span class="hotkey">F4</span>
+                  <div>
+                    <div class="trainer-name">Kein Fallschaden</div>
+                    <div class="trainer-desc">Schaltet Fallschaden aus jeder Hoehe komplett ab</div>
+                  </div>
+                </div>
+                <input type="checkbox" class="toggle" id="sf-noFallDamage" />
+              </label>
+
+              <label class="trainer-row">
+                <div class="trainer-meta">
+                  <span class="hotkey">F5</span>
+                  <div>
+                    <div class="trainer-name">Unendliche Maschinen (Kein Material &amp; Keine Zeit)</div>
+                    <div class="trainer-desc">Maschinen produzieren sofort &amp; unendlich ohne Rohstoffe oder Wartezeit</div>
+                  </div>
+                </div>
+                <input type="checkbox" class="toggle" id="sf-infiniteMachines" />
+              </label>
+
+              <label class="trainer-row">
+                <div class="trainer-meta">
+                  <span class="hotkey">F6</span>
+                  <div>
+                    <div class="trainer-name">Flugmodus + Kein Strom + Alle Meilensteine</div>
+                    <div class="trainer-desc">Freies Fliegen, Maschinen ohne Strom &amp; kompletter Tech-Tree</div>
+                  </div>
+                </div>
+                <input type="checkbox" class="toggle" id="sf-flightMode" />
+              </label>
+            </div>
+
+            <div class="btn-row">
+              <button class="btn btn-primary" id="sf-apply-profile">Profil speichern &amp; Befehle kopieren</button>
+              <button class="btn btn-secondary" id="sf-enable-console">Konsole freischalten (F6)</button>
+            </div>
+
+            <div class="info-box">
+              <div class="info-title">Hinweis fuer Satisfactory (UE5)</div>
+              <p><strong>God-Mode, Kein Fallschaden, Flugmodus &amp; Keine Baukosten</strong> funktionieren direkt ueber <em>Erweiterte Spieleinstellungen (AGS)</em> oder die <strong>Pak Utility Mod</strong> (SML). Fuer <strong>volle Container</strong> und <strong>unendliche Maschinen ohne Material/Zeit</strong> generiert dieser Button dein Profil &amp; die passenden Chat-Befehle (<code>!nocost</code>, <code>!god</code>, <code>!nofalldamage</code>, <code>!giveall 500</code>, <code>!instantcraft</code>) direkt in die Zwischenablage.</p>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h2>Item-Spawner &amp; Savegames</h2>
+              <button class="btn btn-ghost btn-sm" id="sf-refresh">Aktualisieren</button>
+            </div>
+
+            <div class="stats-row">
+              <div class="stat-tile">
+                <div class="stat-num" id="sf-save-count">0</div>
+                <div class="stat-label">Savegames</div>
+              </div>
+              <div class="stat-tile">
+                <div class="stat-num" id="sf-bp-count">0</div>
+                <div class="stat-label">Blueprints</div>
+              </div>
+              <div class="stat-tile">
+                <div class="stat-num" id="sf-bak-count">0</div>
+                <div class="stat-label">Backups</div>
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label>Schnell-Spawner (1 Klick kopiert den Befehl)</label>
+              <div class="resource-list" id="sf-items-list" style="max-height: 190px;"></div>
+            </div>
+
+            <div class="divider"></div>
+
+            <div class="save-list" id="sf-saves-list" style="max-height: 170px;">
+              <div class="empty-state">Keine Satisfactory-Savegames im Standardordner gefunden.</div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toast-container" class="toast-container"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>
