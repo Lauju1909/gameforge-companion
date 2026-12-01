@@ -8,6 +8,11 @@ const FICSIT_RELEASE_URL =
 
 const RECOMMENDED_MODS = [
   {
+    ref: 'ContentLib',
+    name: 'ContentLib',
+    desc: 'Laedt unsere eigene GameForge-Rezept-Mod fuer normale Maschinen (0 Material & 0.1s Zeit)'
+  },
+  {
     ref: 'UtilityMod',
     name: 'Pak Utility Mod',
     desc: 'Aktiviert !god, !fly, !nocost, !nopower, !nofalldamage und !give im Chat'
@@ -96,7 +101,10 @@ async function getStatus(userDataDir) {
   };
 }
 
-async function installModPack(userDataDir, modRefs = ['UtilityMod', 'EasyCheat', 'ItemDispenser']) {
+async function installModPack(
+  userDataDir,
+  modRefs = ['ContentLib', 'UtilityMod', 'EasyCheat', 'ItemDispenser']
+) {
   const binPath = await ensureCli(userDataDir);
   const logs = [];
 

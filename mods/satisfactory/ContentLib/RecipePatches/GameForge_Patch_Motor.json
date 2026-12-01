@@ -1,0 +1,13 @@
+//Game/FactoryGame/Recipes/Assembler/Recipe_Motor.Recipe_Motor_C
+{
+  "$schema": "https://raw.githubusercontent.com/budak7273/ContentLib_Documentation/main/JsonSchemas/CL_Recipe.json",
+  "ClearIngredients": true,
+  "Ingredients": [],
+  "Products": [
+    {
+      "Item": "Desc_Motor",
+      "Amount": 200
+    }
+  ],
+  "ManufacturingDuration": 0.1
+}

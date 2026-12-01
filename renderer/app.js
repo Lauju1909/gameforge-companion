@@ -534,9 +534,14 @@ document.getElementById('sf-install-modpack').addEventListener('click', async (e
   btn.textContent = 'Installiere ficsit-cli & Mods...';
   showToast('Lade ficsit-cli & installiere SML + Pak Utility + EasyCheat + Item Dispenser...', 'info');
   try {
-    const res = await window.api.satisfactory.installModPack(['UtilityMod', 'EasyCheat', 'ItemDispenser']);
+    const res = await window.api.satisfactory.installModPack([
+      'ContentLib',
+      'UtilityMod',
+      'EasyCheat',
+      'ItemDispenser'
+    ]);
     await loadSatisfactory();
-    showToast(`Satisfactory Mod-Paket installiert (${res.mods.join(', ')})!`, 'success');
+    showToast(`Satisfactory Mod-Paket + eigene Maschinen-Mod installiert (${res.mods.join(', ')})!`, 'success');
   } catch (err) {
     showToast(err.message || 'Mod-Paket konnte nicht installiert werden.', 'error');
   } finally {

@@ -7,6 +7,7 @@ const detector = require('./services/detector');
 const factorio = require('./services/factorio');
 const rimworld = require('./services/rimworld');
 const satisfactory = require('./services/satisfactory');
+const satisfactoryMod = require('./services/satisfactory-mod');
 const ficsit = require('./services/ficsit');
 const updater = require('./services/updater');
 
@@ -175,6 +176,14 @@ ipcMain.handle('games:launch', async (_event, payload) => {
     const saved = satisfactory.saveProfile(game.dataPaths.configDir, options);
     satisfactory.enableConsoleInConfig(game.dataPaths.configDir);
     actions.push('Profil gespeichert & Konsole (F6) aktiviert');
+
+    const modDeploy = satisfactoryMod.deployToGame(
+      game.install.installDir,
+      Boolean(options.infiniteMachines)
+    );
+    if (modDeploy.deployed) {
+      actions.push(`Eigene Maschinen-Mod (${modDeploy.count} Rezepte) im Mod-Ordner aktiv`);
+    }
 
     if (saved.generatedCommands.length) {
       clipboard.writeText(saved.generatedCommands.join('\n'));
@@ -368,7 +377,11 @@ ipcMain.handle('satisfactory:ficsitStatus', () => {
 });
 
 ipcMain.handle('satisfactory:installModPack', async (_event, modRefs) => {
-  return ficsit.installModPack(app.getPath('userData'), modRefs);
+  const settings = loadSettings();
+  const detected = detector.detectAllGames(settings.customPaths || {});
+  const res = await ficsit.installModPack(app.getPath('userData'), modRefs);
+  const deploy = satisfactoryMod.deployToGame(detected.satisfactory.install.installDir, true);
+  return { ...res, ownModDeploy: deploy };
 });
 
 // GitHub Updater handlers
