@@ -43,7 +43,9 @@ contextBridge.exposeInMainWorld('api', {
     enableConsole: () => ipcRenderer.invoke('satisfactory:enableConsole'),
     backup: (savePath) => ipcRenderer.invoke('satisfactory:backup', savePath),
     copyCommand: (text) => ipcRenderer.invoke('satisfactory:copyCommand', text),
-    sendCommand: (text) => ipcRenderer.invoke('satisfactory:sendCommand', text)
+    sendCommand: (text) => ipcRenderer.invoke('satisfactory:sendCommand', text),
+    ficsitStatus: () => ipcRenderer.invoke('satisfactory:ficsitStatus'),
+    installModPack: (modRefs) => ipcRenderer.invoke('satisfactory:installModPack', modRefs)
   },
   updater: {
     info: () => ipcRenderer.invoke('updater:info'),

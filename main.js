@@ -7,6 +7,7 @@ const detector = require('./services/detector');
 const factorio = require('./services/factorio');
 const rimworld = require('./services/rimworld');
 const satisfactory = require('./services/satisfactory');
+const ficsit = require('./services/ficsit');
 const updater = require('./services/updater');
 
 let mainWindow = null;
@@ -360,6 +361,14 @@ ipcMain.handle('satisfactory:copyCommand', (_event, text) => {
 ipcMain.handle('satisfactory:sendCommand', async (_event, text) => {
   clipboard.writeText(String(text || ''));
   return satisfactory.sendInGameCommand(text);
+});
+
+ipcMain.handle('satisfactory:ficsitStatus', () => {
+  return ficsit.getStatus(app.getPath('userData'));
+});
+
+ipcMain.handle('satisfactory:installModPack', async (_event, modRefs) => {
+  return ficsit.installModPack(app.getPath('userData'), modRefs);
 });
 
 // GitHub Updater handlers

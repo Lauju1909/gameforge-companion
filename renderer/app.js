@@ -527,6 +527,24 @@ document.getElementById('sf-open-ficsit').addEventListener('click', () => {
   window.api.games.openUrl('https://ficsit.app/');
 });
 
+document.getElementById('sf-install-modpack').addEventListener('click', async (e) => {
+  const btn = e.currentTarget;
+  btn.disabled = true;
+  const origText = btn.textContent;
+  btn.textContent = 'Installiere ficsit-cli & Mods...';
+  showToast('Lade ficsit-cli & installiere SML + Pak Utility + EasyCheat + Item Dispenser...', 'info');
+  try {
+    const res = await window.api.satisfactory.installModPack(['UtilityMod', 'EasyCheat', 'ItemDispenser']);
+    await loadSatisfactory();
+    showToast(`Satisfactory Mod-Paket installiert (${res.mods.join(', ')})!`, 'success');
+  } catch (err) {
+    showToast(err.message || 'Mod-Paket konnte nicht installiert werden.', 'error');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = origText;
+  }
+});
+
 document.getElementById('sf-apply-profile').addEventListener('click', async () => {
   try {
     const res = await window.api.satisfactory.saveProfile(readSatisfactoryForm());
