@@ -469,8 +469,9 @@ body {
 }
 
 .hotkey {
-  min-width: 36px;
+  min-width: 58px;
   height: 26px;
+  padding: 0 7px;
   border-radius: 6px;
   background: #0d1118;
   border: 1px solid rgba(255, 255, 255, 0.14);
@@ -480,6 +481,7 @@ body {
   font-weight: 700;
   color: #e2e8f0;
   font-family: Consolas, monospace;
+  flex-shrink: 0;
 }
 
 .trainer-name {

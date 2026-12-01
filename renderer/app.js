@@ -20,6 +20,48 @@ document.getElementById('btn-pin').addEventListener('click', async () => {
   showToast(pinned ? 'Overlay-Modus aktiv (Immer im Vordergrund)' : 'Overlay-Modus deaktiviert');
 });
 
+document.getElementById('btn-hotkeys').addEventListener('click', async () => {
+  const active = await window.api.hotkeys.toggle();
+  document.getElementById('btn-hotkeys').classList.toggle('pinned', active);
+  showToast(active ? 'Globale Hotkeys (Alt+F1..F8) aktiviert' : 'Globale Hotkeys pausiert');
+});
+
+// Subtle trainer beep (high = ON, low = OFF)
+let audioCtx = null;
+function playToggleBeep(enabled) {
+  try {
+    audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(enabled ? 880 : 420, audioCtx.currentTime);
+    gain.gain.setValueAtTime(0.08, audioCtx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.11);
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    osc.start();
+    osc.stop(audioCtx.currentTime + 0.11);
+  } catch {
+    // ignore audio errors
+  }
+}
+
+// Listen for global Alt+F1..F8 hotkeys from Electron main process
+window.api.hotkeys.onTriggered(({ slot, label }) => {
+  const activePanel = document.querySelector('.game-panel.active');
+  if (!activePanel) return;
+  const checkbox = activePanel.querySelector(`input[data-hotkey-slot="${slot}"]`);
+  if (!checkbox) return;
+
+  checkbox.checked = !checkbox.checked;
+  checkbox.dispatchEvent(new Event('change', { bubbles: true }));
+  playToggleBeep(checkbox.checked);
+
+  const rowName =
+    checkbox.closest('.trainer-row')?.querySelector('.trainer-name')?.textContent || `Slot ${slot}`;
+  showToast(`[${label}] ${rowName}: ${checkbox.checked ? 'AN' : 'AUS'}`, checkbox.checked ? 'success' : 'info');
+});
+
 // ==================== NAVIGATION ====================
 document.querySelectorAll('.game-nav-item').forEach((btn) => {
   btn.addEventListener('click', () => {
@@ -375,8 +417,17 @@ async function loadSatisfactory() {
 
   itemsEl.querySelectorAll('[data-give]').forEach((btn) => {
     btn.addEventListener('click', async () => {
-      await window.api.satisfactory.copyCommand(btn.dataset.give);
-      showToast(`Spawner-Befehl kopiert: ${btn.dataset.give}`, 'success');
+      const cmd = btn.dataset.give;
+      if (document.getElementById('sf-autoSend')?.checked) {
+        const res = await window.api.satisfactory.sendCommand(cmd);
+        showToast(
+          res.sent ? `Direkt an Satisfactory gesendet: ${cmd}` : `Kopiert (Spiel laeuft nicht): ${cmd}`,
+          'success'
+        );
+      } else {
+        await window.api.satisfactory.copyCommand(cmd);
+        showToast(`Spawner-Befehl kopiert: ${cmd}`, 'success');
+      }
     });
   });
 
@@ -413,11 +464,27 @@ async function loadSatisfactory() {
   });
 }
 
-// Auto-save Satisfactory profile on toggle change
+const SF_TOGGLE_COMMANDS = {
+  'sf-unlimitedItems': '!nocost',
+  'sf-fillAllContainers': '!giveall 500',
+  'sf-godMode': '!god',
+  'sf-noFallDamage': '!nofalldamage',
+  'sf-infiniteMachines': '!instantcraft',
+  'sf-flightMode': '!fly'
+};
+
+// Auto-save Satisfactory profile & auto-send command into running game on toggle change
 document.querySelectorAll('#panel-satisfactory .toggle').forEach((inp) => {
   inp.addEventListener('change', async () => {
     try {
       await window.api.satisfactory.saveProfile(readSatisfactoryForm());
+      const cmd = SF_TOGGLE_COMMANDS[inp.id];
+      if (cmd && document.getElementById('sf-autoSend')?.checked) {
+        const res = await window.api.satisfactory.sendCommand(cmd);
+        if (res.sent) {
+          showToast(`Automatisch an Satisfactory gesendet: ${cmd}`, 'success');
+        }
+      }
     } catch {
       // ignore silent autosave errors
     }

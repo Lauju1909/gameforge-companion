@@ -7,6 +7,15 @@ contextBridge.exposeInMainWorld('api', {
     close: () => ipcRenderer.invoke('window:close'),
     togglePin: () => ipcRenderer.invoke('window:togglePin')
   },
+  hotkeys: {
+    toggle: () => ipcRenderer.invoke('hotkeys:toggle'),
+    status: () => ipcRenderer.invoke('hotkeys:status'),
+    onTriggered: (callback) => {
+      const handler = (_event, payload) => callback(payload);
+      ipcRenderer.on('hotkey:triggered', handler);
+      return () => ipcRenderer.removeListener('hotkey:triggered', handler);
+    }
+  },
   games: {
     detect: () => ipcRenderer.invoke('games:detect'),
     launch: (payload) => ipcRenderer.invoke('games:launch', payload),
@@ -32,7 +41,8 @@ contextBridge.exposeInMainWorld('api', {
     saveProfile: (profile) => ipcRenderer.invoke('satisfactory:saveProfile', profile),
     enableConsole: () => ipcRenderer.invoke('satisfactory:enableConsole'),
     backup: (savePath) => ipcRenderer.invoke('satisfactory:backup', savePath),
-    copyCommand: (text) => ipcRenderer.invoke('satisfactory:copyCommand', text)
+    copyCommand: (text) => ipcRenderer.invoke('satisfactory:copyCommand', text),
+    sendCommand: (text) => ipcRenderer.invoke('satisfactory:sendCommand', text)
   },
   updater: {
     info: () => ipcRenderer.invoke('updater:info'),

@@ -1,5 +1,6 @@
 const fs = require('fs');
 const path = require('path');
+const { execFile } = require('child_process');
 
 const DEFAULT_PROFILE = {
   unlimitedItems: false,
@@ -237,6 +238,56 @@ function backupSave(savePath, savesDir) {
   return { backupPath, backupName: path.basename(backupPath) };
 }
 
+function sendInGameCommand(command) {
+  return new Promise((resolve) => {
+    const safeCmd = String(command || '').replace(/'/g, "''");
+    if (!safeCmd) return resolve({ sent: false, reason: 'Kein Befehl angegeben.' });
+
+    const psScript = `
+$proc = Get-Process -Name "FactoryGame*" -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 } | Select-Object -First 1
+if (-not $proc) {
+  Write-Output "NOT_RUNNING"
+  exit 0
+}
+Add-Type -AssemblyName System.Windows.Forms
+Add-Type @"
+using System;
+using System.Runtime.InteropServices;
+public class WinFocus {
+  [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hWnd);
+}
+"@
+[WinFocus]::SetForegroundWindow($proc.MainWindowHandle) | Out-Null
+Start-Sleep -Milliseconds 120
+Set-Clipboard -Value '${safeCmd}'
+[System.Windows.Forms.SendKeys]::SendWait("{ENTER}")
+Start-Sleep -Milliseconds 90
+[System.Windows.Forms.SendKeys]::SendWait("^v")
+Start-Sleep -Milliseconds 70
+[System.Windows.Forms.SendKeys]::SendWait("{ENTER}")
+Write-Output "SENT"
+`;
+
+    execFile(
+      'powershell.exe',
+      ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', psScript],
+      { windowsHide: true },
+      (err, stdout) => {
+        if (err) {
+          resolve({ sent: false, reason: err.message });
+          return;
+        }
+        const out = String(stdout || '').trim();
+        if (out.includes('SENT')) {
+          resolve({ sent: true, command: safeCmd });
+        } else {
+          resolve({ sent: false, reason: 'Satisfactory laeuft aktuell nicht.' });
+        }
+      }
+    );
+  });
+}
+
 module.exports = {
   DEFAULT_PROFILE,
   ITEM_CATALOG,
@@ -244,5 +295,6 @@ module.exports = {
   getOverview,
   saveProfile,
   enableConsoleInConfig,
-  backupSave
+  backupSave,
+  sendInGameCommand
 };

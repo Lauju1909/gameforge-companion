@@ -22,6 +22,9 @@
     </div>
 
     <div class="titlebar-actions">
+      <button id="btn-hotkeys" class="tb-btn tb-pin pinned" title="Globale Hotkeys (Alt+F1 bis Alt+F8) ein-/ausschalten">
+        <span class="pin-dot"></span> Hotkeys
+      </button>
       <button id="btn-pin" class="tb-btn tb-pin" title="Immer im Vordergrund (Overlay-Modus)">
         <span class="pin-dot"></span> Pin
       </button>
@@ -112,90 +115,90 @@
             <div class="trainer-list">
               <label class="trainer-row">
                 <div class="trainer-meta">
-                  <span class="hotkey">F1</span>
+                  <span class="hotkey">Alt+F1</span>
                   <div>
                     <div class="trainer-name">God-Mode (Unverwundbar)</div>
                     <div class="trainer-desc">Charakter nimmt keinen Schaden durch Beisser oder Zuege</div>
                   </div>
                 </div>
-                <input type="checkbox" class="toggle" id="fac-godMode" />
+                <input type="checkbox" class="toggle" id="fac-godMode" data-hotkey-slot="1" />
               </label>
 
               <label class="trainer-row">
                 <div class="trainer-meta">
-                  <span class="hotkey">F2</span>
+                  <span class="hotkey">Alt+F2</span>
                   <div>
                     <div class="trainer-name">Cheat-Mode (Kostenloses Crafting)</div>
                     <div class="trainer-desc">Alle Rezepte sofort und ohne Materialkosten herstellen</div>
                   </div>
                 </div>
-                <input type="checkbox" class="toggle" id="fac-cheatMode" />
+                <input type="checkbox" class="toggle" id="fac-cheatMode" data-hotkey-slot="2" />
               </label>
 
               <label class="trainer-row">
                 <div class="trainer-meta">
-                  <span class="hotkey">F3</span>
+                  <span class="hotkey">Alt+F3</span>
                   <div>
                     <div class="trainer-name">Sofort-Crafting (x1000)</div>
                     <div class="trainer-desc">Hand-Crafting wird nahezu augenblicklich abgeschlossen</div>
                   </div>
                 </div>
-                <input type="checkbox" class="toggle" id="fac-instantCraft" />
+                <input type="checkbox" class="toggle" id="fac-instantCraft" data-hotkey-slot="3" />
               </label>
 
               <label class="trainer-row">
                 <div class="trainer-meta">
-                  <span class="hotkey">F4</span>
+                  <span class="hotkey">Alt+4</span>
                   <div>
                     <div class="trainer-name">Sofort-Abbau (x1000)</div>
                     <div class="trainer-desc">Erze, Baeume und Gebaeude sofort abbauen</div>
                   </div>
                 </div>
-                <input type="checkbox" class="toggle" id="fac-instantMine" />
+                <input type="checkbox" class="toggle" id="fac-instantMine" data-hotkey-slot="4" />
               </label>
 
               <label class="trainer-row">
                 <div class="trainer-meta">
-                  <span class="hotkey">F5</span>
+                  <span class="hotkey">Alt+F5</span>
                   <div>
                     <div class="trainer-name">Mega-Reichweite (Long Reach)</div>
                     <div class="trainer-desc">Ueber den gesamten sichtbaren Bildschirm bauen &amp; oeffnen</div>
                   </div>
                 </div>
-                <input type="checkbox" class="toggle" id="fac-longReach" />
+                <input type="checkbox" class="toggle" id="fac-longReach" data-hotkey-slot="5" />
               </label>
 
               <label class="trainer-row">
                 <div class="trainer-meta">
-                  <span class="hotkey">F6</span>
+                  <span class="hotkey">Alt+F6</span>
                   <div>
                     <div class="trainer-name">Alle Technologien freischalten</div>
                     <div class="trainer-desc">Erforscht automatisch den kompletten Tech-Tree</div>
                   </div>
                 </div>
-                <input type="checkbox" class="toggle" id="fac-researchAll" />
+                <input type="checkbox" class="toggle" id="fac-researchAll" data-hotkey-slot="6" />
               </label>
 
               <label class="trainer-row">
                 <div class="trainer-meta">
-                  <span class="hotkey">F7</span>
+                  <span class="hotkey">Alt+F7</span>
                   <div>
                     <div class="trainer-name">Keine Umweltverschmutzung</div>
                     <div class="trainer-desc">Entfernt laufend Pollution (keine Beisser-Angriffe)</div>
                   </div>
                 </div>
-                <input type="checkbox" class="toggle" id="fac-noPollution" />
+                <input type="checkbox" class="toggle" id="fac-noPollution" data-hotkey-slot="7" />
               </label>
 
               <label class="trainer-row">
                 <div class="trainer-meta">
-                  <span class="hotkey">F8</span>
+                  <span class="hotkey">Alt+F8</span>
                   <div>
                     <div class="trainer-name">Immer Tag + Starter-Paket</div>
                     <div class="trainer-desc">Dauerhaftes Tageslicht &amp; 500 Eisen/Kupfer + 50 Bauroboter</div>
                   </div>
                 </div>
-                <input type="checkbox" class="toggle" id="fac-alwaysDay" />
+                <input type="checkbox" class="toggle" id="fac-alwaysDay" data-hotkey-slot="8" />
               </label>
             </div>
           </div>
@@ -276,13 +279,13 @@
 
             <label class="trainer-row">
               <div class="trainer-meta">
-                <span class="hotkey">DEV</span>
+                <span class="hotkey">Alt+F1</span>
                 <div>
                   <div class="trainer-name">RimWorld Entwicklermodus (Prefs.xml)</div>
                   <div class="trainer-desc">Schaltet God-Mode, Sofort-Bauen &amp; Spawn-Menue im Spiel frei</div>
                 </div>
               </div>
-              <input type="checkbox" class="toggle" id="rw-devMode" />
+              <input type="checkbox" class="toggle" id="rw-devMode" data-hotkey-slot="1" />
             </label>
 
             <div class="info-box">
@@ -321,7 +324,10 @@
 
         <div class="status-strip">
           <span>Mod-Loader (SML): <strong id="sf-sml-state">Pruefe...</strong></span>
-          <div style="display:flex;align-items:center;gap:10px;">
+          <div style="display:flex;align-items:center;gap:12px;">
+            <label style="display:flex;align-items:center;gap:6px;font-size:12px;cursor:pointer;">
+              <input type="checkbox" id="sf-autoSend" checked /> Auto-Send im Spiel
+            </label>
             <label style="display:flex;align-items:center;gap:6px;font-size:12px;cursor:pointer;">
               <input type="checkbox" id="sf-autoBackup" checked /> Auto-Backup vor Start
             </label>
@@ -339,68 +345,68 @@
             <div class="trainer-list">
               <label class="trainer-row">
                 <div class="trainer-meta">
-                  <span class="hotkey">F1</span>
+                  <span class="hotkey">Alt+F1</span>
                   <div>
                     <div class="trainer-name">Unbegrenzte Items (Kein Verbrauch)</div>
                     <div class="trainer-desc">Kostenlos bauen &amp; unbegrenzt Gegenstaende ins Inventar holen</div>
                   </div>
                 </div>
-                <input type="checkbox" class="toggle" id="sf-unlimitedItems" />
+                <input type="checkbox" class="toggle" id="sf-unlimitedItems" data-hotkey-slot="1" />
               </label>
 
               <label class="trainer-row">
                 <div class="trainer-meta">
-                  <span class="hotkey">F2</span>
+                  <span class="hotkey">Alt+F2</span>
                   <div>
                     <div class="trainer-name">Alle Container voll mit Items</div>
                     <div class="trainer-desc">Fuellt Lagercontainer vollstaendig mit ausgewaehlten Items auf</div>
                   </div>
                 </div>
-                <input type="checkbox" class="toggle" id="sf-fillAllContainers" />
+                <input type="checkbox" class="toggle" id="sf-fillAllContainers" data-hotkey-slot="2" />
               </label>
 
               <label class="trainer-row">
                 <div class="trainer-meta">
-                  <span class="hotkey">F3</span>
+                  <span class="hotkey">Alt+F3</span>
                   <div>
                     <div class="trainer-name">God-Mode (Unverwundbar)</div>
                     <div class="trainer-desc">Kein Schaden durch Gegner, Gas, Strahlung oder Explosionen</div>
                   </div>
                 </div>
-                <input type="checkbox" class="toggle" id="sf-godMode" />
+                <input type="checkbox" class="toggle" id="sf-godMode" data-hotkey-slot="3" />
               </label>
 
               <label class="trainer-row">
                 <div class="trainer-meta">
-                  <span class="hotkey">F4</span>
+                  <span class="hotkey">Alt+4</span>
                   <div>
                     <div class="trainer-name">Kein Fallschaden</div>
                     <div class="trainer-desc">Schaltet Fallschaden aus jeder Hoehe komplett ab</div>
                   </div>
                 </div>
-                <input type="checkbox" class="toggle" id="sf-noFallDamage" />
+                <input type="checkbox" class="toggle" id="sf-noFallDamage" data-hotkey-slot="4" />
               </label>
 
               <label class="trainer-row">
                 <div class="trainer-meta">
-                  <span class="hotkey">F5</span>
+                  <span class="hotkey">Alt+F5</span>
                   <div>
                     <div class="trainer-name">Unendliche Maschinen (Kein Material &amp; Keine Zeit)</div>
                     <div class="trainer-desc">Maschinen produzieren sofort &amp; unendlich ohne Rohstoffe oder Wartezeit</div>
                   </div>
                 </div>
-                <input type="checkbox" class="toggle" id="sf-infiniteMachines" />
+                <input type="checkbox" class="toggle" id="sf-infiniteMachines" data-hotkey-slot="5" />
               </label>
 
               <label class="trainer-row">
                 <div class="trainer-meta">
-                  <span class="hotkey">F6</span>
+                  <span class="hotkey">Alt+F6</span>
                   <div>
                     <div class="trainer-name">Flugmodus + Kein Strom + Alle Meilensteine</div>
                     <div class="trainer-desc">Freies Fliegen, Maschinen ohne Strom &amp; kompletter Tech-Tree</div>
                   </div>
                 </div>
-                <input type="checkbox" class="toggle" id="sf-flightMode" />
+                <input type="checkbox" class="toggle" id="sf-flightMode" data-hotkey-slot="6" />
               </label>
             </div>
 

@@ -11,6 +11,33 @@ const updater = require('./services/updater');
 
 let mainWindow = null;
 let isPinned = false;
+let hotkeysEnabled = true;
+
+const HOTKEY_SLOTS = [
+  { slot: 1, accelerator: 'Alt+F1', label: 'Alt+F1' },
+  { slot: 2, accelerator: 'Alt+F2', label: 'Alt+F2' },
+  { slot: 3, accelerator: 'Alt+F3', label: 'Alt+F3' },
+  { slot: 4, accelerator: 'Alt+4', label: 'Alt+4' },
+  { slot: 5, accelerator: 'Alt+F5', label: 'Alt+F5' },
+  { slot: 6, accelerator: 'Alt+F6', label: 'Alt+F6' },
+  { slot: 7, accelerator: 'Alt+F7', label: 'Alt+F7' },
+  { slot: 8, accelerator: 'Alt+F8', label: 'Alt+F8' }
+];
+
+function registerTrainerHotkeys() {
+  for (const item of HOTKEY_SLOTS) {
+    globalShortcut.register(item.accelerator, () => {
+      if (!hotkeysEnabled || !mainWindow || mainWindow.isDestroyed()) return;
+      mainWindow.webContents.send('hotkey:triggered', item);
+    });
+  }
+}
+
+function unregisterTrainerHotkeys() {
+  for (const item of HOTKEY_SLOTS) {
+    globalShortcut.unregister(item.accelerator);
+  }
+}
 
 function getSettingsPath() {
   return path.join(app.getPath('userData'), 'settings.json');
@@ -67,6 +94,8 @@ app.whenReady().then(() => {
     }
   });
 
+  registerTrainerHotkeys();
+
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
   });
@@ -98,6 +127,18 @@ ipcMain.handle('window:togglePin', () => {
   mainWindow.setAlwaysOnTop(isPinned, 'screen-saver');
   return isPinned;
 });
+
+ipcMain.handle('hotkeys:toggle', () => {
+  hotkeysEnabled = !hotkeysEnabled;
+  if (hotkeysEnabled) {
+    registerTrainerHotkeys();
+  } else {
+    unregisterTrainerHotkeys();
+  }
+  return hotkeysEnabled;
+});
+
+ipcMain.handle('hotkeys:status', () => hotkeysEnabled);
 
 // Game detection & launch
 ipcMain.handle('games:detect', () => {
@@ -298,6 +339,11 @@ ipcMain.handle('satisfactory:backup', (_event, savePath) => {
 ipcMain.handle('satisfactory:copyCommand', (_event, text) => {
   clipboard.writeText(String(text || ''));
   return true;
+});
+
+ipcMain.handle('satisfactory:sendCommand', async (_event, text) => {
+  clipboard.writeText(String(text || ''));
+  return satisfactory.sendInGameCommand(text);
 });
 
 // GitHub Updater handlers
