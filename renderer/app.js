@@ -130,20 +130,21 @@ function playToggleBeep(enabled) {
     const now = audioCtx.currentTime;
     const osc = audioCtx.createOscillator();
     const gain = audioCtx.createGain();
-    osc.type = 'sine';
+    osc.type = 'triangle';
     if (enabled) {
-      osc.frequency.setValueAtTime(660, now);
-      osc.frequency.setValueAtTime(990, now + 0.06);
+      osc.frequency.setValueAtTime(740, now);
+      osc.frequency.setValueAtTime(1110, now + 0.1);
     } else {
       osc.frequency.setValueAtTime(520, now);
-      osc.frequency.setValueAtTime(340, now + 0.06);
+      osc.frequency.setValueAtTime(310, now + 0.1);
     }
-    gain.gain.setValueAtTime(0.16, now);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+    gain.gain.setValueAtTime(0.65, now);
+    gain.gain.setValueAtTime(0.65, now + 0.18);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
     osc.connect(gain);
     gain.connect(audioCtx.destination);
     osc.start(now);
-    osc.stop(now + 0.16);
+    osc.stop(now + 0.28);
   } catch {
     // ignore audio errors
   }
