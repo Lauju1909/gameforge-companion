@@ -611,7 +611,7 @@ function buildDynamicRecipePatch(
   } else if (recipe.ingredients && recipe.ingredients.length) {
     json.ClearIngredients = true;
     json.Ingredients = recipe.ingredients.map((ing) => ({
-      Item: ing.FullPath || ing.Item,
+      Item: ing.Item.endsWith('_C') ? ing.Item : `${ing.Item}_C`,
       Amount: ing.Amount >= 1000 ? 100 : 1
     }));
   }
@@ -651,8 +651,9 @@ function buildDynamicRecipePatch(
   // Rewrite Products when outputAmount scales above native amount OR when byproduct is modified
   if (changedAmount || (hasByproduct && bpAction !== 'normal')) {
     json.ClearProducts = true;
+    const primaryItemName = mainProd.Item.endsWith('_C') ? mainProd.Item : `${mainProd.Item}_C`;
     const primaryEntry = {
-      Item: mainProd.FullPath || mainProd.Item,
+      Item: primaryItemName,
       Amount: mainIsFluid
         ? Math.min(Math.max(1000, outputAmount * 1000), 50000)
         : outputAmount
@@ -683,7 +684,7 @@ function buildDynamicRecipePatch(
             : Math.min(Math.round(prod.Amount * scaleRatio), 50);
         }
         return {
-          Item: prod.FullPath || prod.Item,
+          Item: prod.Item.endsWith('_C') ? prod.Item : `${prod.Item}_C`,
           Amount: amt
         };
       });

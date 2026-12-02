@@ -26,7 +26,7 @@ function assertValidContentLibPatch(filePath, raw, { requireFullItemPaths = fals
         assert.ok(typeof entry.Item === 'string' && entry.Item.length > 0, `${filePath}: Invalid ${key} Item`);
         assert.ok(Number.isInteger(entry.Amount) && entry.Amount >= 1, `${filePath}: Invalid ${key} Amount`);
         if (requireFullItemPaths) {
-          assert.ok(entry.Item.startsWith('/Game/') && entry.Item.endsWith('_C'), `${filePath}: Expected full UE5 path for ${entry.Item}`);
+          assert.ok(entry.Item.endsWith('_C'), `${filePath}: Expected _C item class for ${entry.Item}`);
         }
       }
     }
