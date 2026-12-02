@@ -294,8 +294,52 @@ async function loadSatisfactory() {
 
   const own = data.ownMod || {};
   document.getElementById('sf-ownmod-state').textContent = own.installed
-    ? `Aktiv (${own.activeCount} Rezepte, v${own.version})`
+    ? `Aktiv (${own.activeCount} Rezepte, v${own.installedVersion || own.version})`
     : 'Aus (Normal)';
+
+  // Dynamically adapt main setup button when mods are already installed
+  const setupBtn = document.getElementById('sf-setup-all-mods');
+  if (setupBtn) {
+    setupBtn.textContent =
+      data.modLoader?.smlInstalled || own.anyInstalled
+        ? 'Mods neu installieren / aktualisieren'
+        : 'Alle Satisfactory-Mods einrichten';
+  }
+
+  // Show Mod-Update Banner automatically if installed mod is older than current version
+  const banner = document.getElementById('sf-mod-update-banner');
+  const bannerTitle = document.getElementById('sf-mod-update-title');
+  const bannerSub = document.getElementById('sf-mod-update-sub');
+  const bannerList = document.getElementById('sf-mod-update-features');
+
+  function showModUpdateBanner(fromVer, toVer, features) {
+    bannerTitle.textContent = `Mod-Update verfuegbar: v${fromVer || 'alt'} \u2192 v${toVer}`;
+    bannerSub.textContent = 'Deine installierte Mod ist aelter. Neue Funktionen sind verfuegbar:';
+    bannerList.innerHTML = '';
+    for (const feat of features || []) {
+      const li = document.createElement('li');
+      li.textContent = feat;
+      bannerList.appendChild(li);
+    }
+    banner.style.display = 'flex';
+  }
+
+  if (own.localUpdateAvailable) {
+    showModUpdateBanner(own.installedVersion, own.version, own.features);
+  } else {
+    banner.style.display = 'none';
+    // Also check remote manifest silently if mod is already installed
+    if (own.anyInstalled) {
+      window.api.satisfactory
+        .checkOwnModUpdate()
+        .then((upd) => {
+          if (upd && upd.updateAvailable) {
+            showModUpdateBanner(upd.installedVersion, upd.remoteVersion, upd.features);
+          }
+        })
+        .catch(() => {});
+    }
+  }
 
   const freeHubEl = document.getElementById('sf-freeHubUnlocks');
   const freeBuildEl = document.getElementById('sf-freeBuilding');
@@ -545,6 +589,16 @@ document.getElementById('sf-update-ownmod').addEventListener('click', async (e) 
   } finally {
     btn.disabled = false;
   }
+});
+
+document.getElementById('sf-banner-update-btn').addEventListener('click', () => {
+  document.getElementById('sf-apply-ownmod').click();
+});
+document.getElementById('sf-banner-reinstall-btn').addEventListener('click', () => {
+  document.getElementById('sf-setup-all-mods').click();
+});
+document.getElementById('sf-banner-remove-btn').addEventListener('click', () => {
+  document.getElementById('sf-vanilla-btn').click();
 });
 
 document.getElementById('sf-apply-profile').addEventListener('click', async () => {

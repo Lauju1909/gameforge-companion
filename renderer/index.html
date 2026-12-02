@@ -131,6 +131,22 @@
           </div>
         </div>
 
+        <!-- Smart Mod Update Banner (shown automatically when a newer mod version or new features exist) -->
+        <div class="mod-update-banner" id="sf-mod-update-banner" style="display:none;" role="region" aria-live="polite" aria-label="Mod-Update verfuegbar">
+          <div class="mod-update-top">
+            <div>
+              <div class="mod-update-title" id="sf-mod-update-title">Mod-Update verfuegbar!</div>
+              <div class="mod-update-sub" id="sf-mod-update-sub">Neue Funktionen fuer deine Satisfactory-Mod sind bereit.</div>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <button class="btn btn-primary btn-sm" id="sf-banner-update-btn">Mod jetzt updaten</button>
+              <button class="btn btn-secondary btn-sm" id="sf-banner-reinstall-btn">Neu installieren</button>
+              <button class="btn btn-danger btn-sm" id="sf-banner-remove-btn">Komplett entfernen</button>
+            </div>
+          </div>
+          <ul class="mod-update-features" id="sf-mod-update-features"></ul>
+        </div>
+
         <!-- Live Mod Download & Setup Progress Box -->
         <div class="progress-panel" id="sf-progress-panel" style="display:none;">
           <div class="progress-header">

@@ -488,6 +488,12 @@ ipcMain.handle('satisfactory:toggleFreeBuilding', (_event, enabled) => {
   return satisfactoryMod.deployFreeBuilding(detected.satisfactory.install.installDir, Boolean(enabled));
 });
 
+ipcMain.handle('satisfactory:checkOwnModUpdate', async () => {
+  const settings = loadSettings();
+  const detected = detector.detectAllGames(settings.customPaths || {});
+  return satisfactoryMod.checkRemoteModUpdate(detected.satisfactory.install.installDir);
+});
+
 ipcMain.handle('satisfactory:updateOwnMod', async (_event, categories) => {
   const settings = loadSettings();
   const detected = detector.detectAllGames(settings.customPaths || {});

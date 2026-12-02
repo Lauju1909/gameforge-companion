@@ -2,7 +2,14 @@ const fs = require('fs');
 const path = require('path');
 const https = require('https');
 
-const MOD_VERSION = '2.4.0';
+const MOD_VERSION = '2.7.0';
+const MOD_FEATURES = [
+  'Alle 290+ Satisfactory-Maschinen-Rezepte schneller (0,5 s) & nur 1x Material',
+  'HUB, MAM & AWESOME-Shop ohne Material freischalten (341 Freischaltungen)',
+  'Kostenlos bauen mit der Bau-Pistole (549 Bau-Rezepte auf 0 Material)',
+  '100% rueckstandsfrei einzeln ein- & ausschaltbar'
+];
+const META_FILENAME = 'GameForge_Mod_Meta.json';
 const REPO_MOD_DIR = path.resolve(__dirname, '..', 'mods', 'satisfactory');
 const REPO_PATCHES_DIR = path.join(REPO_MOD_DIR, 'ContentLib', 'RecipePatches');
 const REMOTE_MANIFEST_URL =
@@ -119,6 +126,7 @@ function generateRepoModFiles(mode = 'turbo') {
     modName: 'GameForge Infinite Machines',
     version: MOD_VERSION,
     mode,
+    features: MOD_FEATURES,
     updatedAt: new Date().toISOString(),
     patchCount: MACHINE_RECIPES.length,
     categories: RECIPE_CATEGORIES,
@@ -138,6 +146,29 @@ function getTargetSchematicDir(installDir) {
   return path.join(installDir, 'FactoryGame', 'Configs', 'ContentLib', 'SchematicPatches');
 }
 
+function readInstalledMeta(targetDir) {
+  if (!targetDir) return null;
+  const metaPath = path.join(targetDir, META_FILENAME);
+  if (!fs.existsSync(metaPath)) return null;
+  try {
+    return JSON.parse(fs.readFileSync(metaPath, 'utf8'));
+  } catch {
+    return null;
+  }
+}
+
+function writeInstalledMeta(targetDir, version = MOD_VERSION, patchCount = 0) {
+  if (!targetDir) return;
+  fs.mkdirSync(targetDir, { recursive: true });
+  const meta = {
+    installedVersion: version,
+    installedAt: new Date().toISOString(),
+    patchCount,
+    features: MOD_FEATURES
+  };
+  fs.writeFileSync(path.join(targetDir, META_FILENAME), JSON.stringify(meta, null, 2), 'utf8');
+}
+
 function getInstalledStatus(installDir) {
   const targetDir = getTargetPatchDir(installDir);
   const schematicDir = getTargetSchematicDir(installDir);
@@ -155,8 +186,14 @@ function getInstalledStatus(installDir) {
       ? fs.readdirSync(schematicDir).filter((f) => f.startsWith('GameForge_Schematic_') && f.endsWith('.json'))
       : [];
 
+  const meta = readInstalledMeta(targetDir);
+  const anyInstalled = patchFiles.length > 0 || buildFiles.length > 0 || schematicFiles.length > 0;
+  const installedVersion = meta?.installedVersion || (anyInstalled ? 'alt' : null);
+  const localUpdateAvailable = Boolean(anyInstalled && installedVersion !== MOD_VERSION);
+
   return {
     installed: patchFiles.length > 0,
+    anyInstalled,
     activeCount: patchFiles.length,
     totalCount: Math.max(patchFiles.length, MACHINE_RECIPES.length),
     freeBuildingActive: buildFiles.length > 0,
@@ -164,6 +201,9 @@ function getInstalledStatus(installDir) {
     freeHubActive: schematicFiles.length > 0,
     freeHubCount: schematicFiles.length,
     version: MOD_VERSION,
+    installedVersion,
+    localUpdateAvailable,
+    features: MOD_FEATURES,
     targetDir,
     schematicDir
   };
@@ -300,6 +340,12 @@ function deployFreeBuilding(installDir, enabled = true) {
 function removeAllOwnMods(installDir) {
   const targetDir = getTargetPatchDir(installDir);
   const schematicDir = getTargetSchematicDir(installDir);
+  if (targetDir) {
+    const metaPath = path.join(targetDir, META_FILENAME);
+    if (fs.existsSync(metaPath)) {
+      try { fs.unlinkSync(metaPath); } catch {}
+    }
+  }
   return {
     removedRecipes: removePatchesByPrefix(targetDir, 'GameForge_Patch_'),
     removedBuild: removePatchesByPrefix(targetDir, 'GameForge_Build_'),
@@ -417,6 +463,7 @@ function deployToGame(installDir, enabled = true, categories = DEFAULT_CATEGORIE
         written += 1;
       }
     }
+    writeInstalledMeta(targetDir, MOD_VERSION, written);
     return {
       deployed: written > 0,
       count: written,
@@ -437,6 +484,7 @@ function deployToGame(installDir, enabled = true, categories = DEFAULT_CATEGORIE
     }
   }
 
+  writeInstalledMeta(targetDir, MOD_VERSION, written);
   return {
     deployed: written > 0,
     count: written,
@@ -471,24 +519,37 @@ function fetchText(url, redirects = 0) {
   });
 }
 
-async function checkRemoteModUpdate() {
+async function checkRemoteModUpdate(installDir = null) {
+  const status = installDir ? getInstalledStatus(installDir) : null;
+  const installedVer = status?.installedVersion || null;
   try {
     const raw = await fetchText(REMOTE_MANIFEST_URL);
     const manifest = JSON.parse(raw);
+    const latestVersion = manifest.version || MOD_VERSION;
+    const latestFeatures = Array.isArray(manifest.features) && manifest.features.length
+      ? manifest.features
+      : MOD_FEATURES;
+    const updateAvailable = Boolean(
+      status?.anyInstalled && installedVer !== latestVersion
+    );
     return {
       reachable: true,
+      installedVersion: installedVer,
       localVersion: MOD_VERSION,
-      remoteVersion: manifest.version || MOD_VERSION,
+      remoteVersion: latestVersion,
       remotePatchCount: manifest.patchCount || MACHINE_RECIPES.length,
-      updateAvailable: manifest.version && manifest.version !== MOD_VERSION,
+      updateAvailable,
+      features: latestFeatures,
       manifest
     };
   } catch (err) {
     return {
       reachable: false,
+      installedVersion: installedVer,
       localVersion: MOD_VERSION,
       remoteVersion: MOD_VERSION,
-      updateAvailable: false,
+      updateAvailable: Boolean(status?.localUpdateAvailable),
+      features: MOD_FEATURES,
       error: err.message
     };
   }

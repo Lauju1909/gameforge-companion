@@ -50,6 +50,7 @@ contextBridge.exposeInMainWorld('api', {
     toggleOwnMod: (payload) => ipcRenderer.invoke('satisfactory:toggleOwnMod', payload),
     toggleFreeHub: (enabled) => ipcRenderer.invoke('satisfactory:toggleFreeHub', enabled),
     toggleFreeBuilding: (enabled) => ipcRenderer.invoke('satisfactory:toggleFreeBuilding', enabled),
+    checkOwnModUpdate: () => ipcRenderer.invoke('satisfactory:checkOwnModUpdate'),
     updateOwnMod: (categories) => ipcRenderer.invoke('satisfactory:updateOwnMod', categories),
     setVanilla: (vanilla) => ipcRenderer.invoke('satisfactory:setVanilla', vanilla),
     selectProfile: (profileName) => ipcRenderer.invoke('satisfactory:selectProfile', profileName),
