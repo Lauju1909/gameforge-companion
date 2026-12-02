@@ -2,7 +2,7 @@ const fs = require('fs');
 const path = require('path');
 const https = require('https');
 
-const MOD_VERSION = '3.1.0';
+const MOD_VERSION = '3.2.0';
 const MOD_FEATURES = [
   'Alle 290+ Satisfactory-Maschinen-Rezepte frei einstellbar in Stueck pro Minute (100 bis 60.000 / Min)',
   'Jedes einzelne Rezept per Suche findbar & einzeln ein-/ausschaltbar oder mit eigenem Tempo',
@@ -235,8 +235,10 @@ function removeAllGameForgePatches(targetDir) {
 
 function readSatisfactoryDocs(installDir) {
   if (!installDir) return null;
-  const docsPath = path.join(installDir, 'CommunityResources', 'Docs', 'en-US.json');
-  if (!fs.existsSync(docsPath)) return null;
+  const dePath = path.join(installDir, 'CommunityResources', 'Docs', 'de.json');
+  const enPath = path.join(installDir, 'CommunityResources', 'Docs', 'en-US.json');
+  const docsPath = fs.existsSync(dePath) ? dePath : fs.existsSync(enPath) ? enPath : null;
+  if (!docsPath) return null;
   try {
     const buf = fs.readFileSync(docsPath);
     const isUtf16 = buf.length >= 2 && buf[0] === 0xff && buf[1] === 0xfe;
@@ -416,17 +418,12 @@ function loadAllRecipesFromGameDocs(installDir, forceRefresh = false) {
   if (!forceRefresh && cachedDocsRecipes && cachedDocsInstallDir === installDir) {
     return cachedDocsRecipes;
   }
-  const docsPath = path.join(installDir, 'CommunityResources', 'Docs', 'en-US.json');
-  if (!fs.existsSync(docsPath)) return null;
 
   try {
-    const buf = fs.readFileSync(docsPath);
-    // Satisfactory Docs JSON is UTF-16LE (BOM FF FE), fallback to UTF-8 if needed
-    const isUtf16 = buf.length >= 2 && buf[0] === 0xff && buf[1] === 0xfe;
-    const raw = buf.toString(isUtf16 ? 'utf16le' : 'utf8').replace(/^\uFEFF/, '');
-    const docs = JSON.parse(raw);
+    const docs = readSatisfactoryDocs(installDir);
+    if (!docs) return null;
 
-    // Build item display-name lookup map for readable labels
+    // Build item display-name lookup map for readable German labels
     const itemNames = new Map();
     for (const g of docs) {
       if (!Array.isArray(g.Classes)) continue;
@@ -448,7 +445,8 @@ function loadAllRecipesFromGameDocs(installDir, forceRefresh = false) {
 
       const ingredients = parseItemAmounts(c.mIngredients);
       const products = parseItemAmounts(c.mProduct);
-      if (!ingredients.length || !products.length) continue;
+      // Allow 0-ingredient machine recipes (e.g. Converter: Excited Photonic Matter) so 100% of machine recipes are covered
+      if (!products.length) continue;
 
       const safeName = String(c.ClassName || 'Recipe').replace(/[^a-zA-Z0-9_-]/g, '');
       if (seen.has(safeName)) continue; // Deduplicate recipes cleanly
@@ -461,7 +459,7 @@ function loadAllRecipesFromGameDocs(installDir, forceRefresh = false) {
       const prodUnits = isFluid ? mainProd.Amount / 1000 : mainProd.Amount;
       const baseRatePerMin = Math.round(((prodUnits * 60) / duration) * 10) / 10;
       const displayName = String(c.mDisplayName || safeName).trim();
-      const isAlternate = /^Alternate:/i.test(displayName) || /Alternate/i.test(safeName);
+      const isAlternate = /^(Alternate|Alternativ):/i.test(displayName) || /Alternate/i.test(safeName);
       const prodNames = products
         .map((p) => itemNames.get(p.Item) || p.Item.replace(/^Desc_/, '').replace(/_C$/, ''))
         .join(', ');
@@ -534,8 +532,10 @@ function getRecipeCatalog(installDir) {
 
 function computeCycleForRate(targetPerMin) {
   const rate = Math.max(10, Math.min(60000, Number(targetPerMin) || 10000));
-  // Keep outputAmount <= 50 (safe for all stack sizes) and duration >= 0.05s (safe for UE5)
-  const outputAmount = Math.min(50, Math.max(1, Math.ceil(rate / 600)));
+  // Aim for stable ~1.2s cycle duration whenever possible (never tiny 0.12s cycles that can clamp in UE5!).
+  // Examples: 100/min -> 2 in 1.2s, 500/min -> 10 in 1.2s, 1000/min -> 20 in 1.2s,
+  //           5000/min -> 50 in 0.6s, 10000/min -> 50 in 0.3s, 60000/min -> 50 in 0.05s.
+  const outputAmount = Math.min(50, Math.max(1, Math.ceil(rate / 50)));
   const duration = Math.max(0.05, Number(((outputAmount * 60) / rate).toFixed(3)));
   return { outputAmount, duration, rate };
 }

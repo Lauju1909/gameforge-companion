@@ -59,21 +59,29 @@ async function run() {
 
   // Test re-enabling WITH ALREADY-REGISTERED ficsit/SMM installation
   await ficsit.installModPack(userData, ['ContentLib', 'UtilityMod', 'EasyCheat'], sfInstallDir, () => {});
-  // Test Recipe Catalog (deduplication, all 6 categories, per-recipe overrides)
+  // Test Recipe Catalog (deduplication, all 291 German recipes, per-recipe overrides & exact 500/min math)
   const catalog = sfMod.getRecipeCatalog(sfInstallDir);
   assert.strictEqual(catalog.source, 'game-docs-all');
-  assert.ok(catalog.recipes.length >= 250, `Expected 250+ catalog recipes, got ${catalog.recipes.length}`);
+  assert.ok(catalog.recipes.length >= 291, `Expected all 291+ catalog recipes, got ${catalog.recipes.length}`);
   const uniqueIds = new Set(catalog.recipes.map((r) => r.id));
   assert.strictEqual(uniqueIds.size, catalog.recipes.length, 'Recipe catalog must have zero duplicate IDs');
   const sampleOff = catalog.recipes[0];
   const sampleCustom = catalog.recipes[1];
-  const ovRes = sfMod.deployToGame(sfInstallDir, true, sfMod.DEFAULT_CATEGORIES, 'rate', 10000, {
+  const ovRes = sfMod.deployToGame(sfInstallDir, true, sfMod.DEFAULT_CATEGORIES, 'rate', 500, {
     [sampleOff.id]: { enabled: false },
     [sampleCustom.id]: { ratePerMin: 250 }
   });
   assert.strictEqual(ovRes.count, catalog.recipes.length - 1, 'Disabled single recipe should be excluded');
   assert.ok(ovRes.customOverrideCount >= 1, 'Custom recipe override should be counted');
-  console.log(`PASS: Recipe catalog (${catalog.recipes.length} unique recipes) & per-recipe overrides verified.`);
+  // Verify exact 500/min patch math (10 items in 1.2s = 500/min, NOT tiny 0.12s!)
+  const sampleNormal = catalog.recipes[2];
+  const patchRaw = fs.readFileSync(path.join(ovRes.targetDir, `GameForge_Patch_All_${sampleNormal.id}.json`), 'utf8');
+  const patchJson = JSON.parse(patchRaw.split(/\r?\n/).slice(1).join('\n'));
+  const prodAmt = patchJson.Products[0].Amount >= 1000 ? patchJson.Products[0].Amount / 1000 : patchJson.Products[0].Amount;
+  const actualPerMin = Math.round((prodAmt * 60) / patchJson.ManufacturingDuration);
+  assert.strictEqual(actualPerMin, 500, `Expected exact 500/min, got ${actualPerMin}/min`);
+  assert.ok(patchJson.ManufacturingDuration >= 1.0, `Expected stable duration >= 1.0s for 500/min, got ${patchJson.ManufacturingDuration}s`);
+  console.log(`PASS: All ${catalog.recipes.length} German recipes, per-recipe overrides & exact 500/min (${prodAmt} in ${patchJson.ManufacturingDuration}s) verified.`);
 
   // Restore full default deploy
   const fullDeploy = sfMod.deployToGame(sfInstallDir, true);
