@@ -668,11 +668,16 @@ function renderRecipeAccordion() {
           ? `${formatRate(effectiveRate)} (${cycle.outputAmount} Stueck alle ${durStr} s)`
           : 'Spiel-Standard (Normal)';
 
+        const bpVanillaPerMin = r.byproduct
+          ? Math.round(((r.byproduct.baseAmount * r.baseRatePerMin) / Math.max(1, r.baseProductAmount || 1)) * 10) / 10
+          : 0;
         const bpLive = r.byproduct
           ? computeByproductLiveRate(r, cycle, sf.byproductMode || 'normal', ov)
           : null;
         const customBpInputVal =
           typeof ov.byproductRatePerMin === 'number' && ov.byproductRatePerMin >= 0 ? ov.byproductRatePerMin : '';
+        const bpPlaceholder = isOn ? bpLive.rate : bpVanillaPerMin;
+        const bpActiveBtnPct = isOn ? bpLive.activePct : 0;
         const bpHtml = r.byproduct
           ? `
             <div class="recipe-byproduct-bar">
@@ -680,20 +685,22 @@ function renderRecipeAccordion() {
                 Abfallprodukt (<strong>${r.byproduct.name}</strong>): <strong>${
                   isOn
                     ? `${bpLive.rate.toLocaleString('de-DE')} ${r.byproduct.unit} (${bpLive.modeLabel})`
-                    : `${Math.round(((r.byproduct.baseAmount * r.baseRatePerMin) / Math.max(1, r.baseProductAmount || 1)) * 10) / 10} ${r.byproduct.unit} (Spiel-Standard)`
+                    : `${bpVanillaPerMin.toLocaleString('de-DE')} ${r.byproduct.unit} (Spiel-Standard)`
                 }</strong>
               </div>
               <div class="recipe-byproduct-controls">
                 ${BYPRODUCT_PRESETS.map(
                   (p) =>
-                    `<button type="button" class="bp-preset-btn${bpLive.activePct === p.pct ? ' active' : ''}" data-bp-pct="${p.pct}">${p.label}</button>`
+                    `<button type="button" class="bp-preset-btn${bpActiveBtnPct === p.pct ? ' active' : ''}" data-bp-pct="${p.pct}">${p.label}</button>`
                 ).join('')}
-                <input type="number" class="bp-rate-input" min="0" max="60000" step="1" value="${customBpInputVal}" placeholder="Eigene..." title="Eigene Menge pro Minute fuer ${r.byproduct.name} eingeben" aria-label="Eigene Menge pro Minute fuer Abfallprodukt ${r.byproduct.name}" />
+                <input type="number" class="bp-rate-input" min="0" max="60000" step="1" value="${customBpInputVal}" placeholder="${bpPlaceholder}" title="Eigene Menge pro Minute fuer ${r.byproduct.name} eingeben (Spiel-Standard: ${bpVanillaPerMin} ${r.byproduct.unit})" aria-label="Eigene Menge pro Minute fuer Abfallprodukt ${r.byproduct.name}" />
                 <span style="font-size:11px;color:var(--text-muted);">${r.byproduct.unit}</span>
               </div>
             </div>
           `
           : '';
+
+        const ratePlaceholder = isOn ? globalRate : r.baseRatePerMin;
 
         const rowEl = document.createElement('div');
         rowEl.className = `recipe-item-row${isCustom ? ' is-custom' : ''}${!isOn ? ' is-disabled' : ''}`;
@@ -708,9 +715,9 @@ function renderRecipeAccordion() {
             ${bpHtml}
           </div>
           <div class="recipe-item-controls">
-            <input type="number" class="recipe-rate-input" min="10" max="60000" step="1" value="${customRate}" placeholder="${globalRate}" aria-label="Tempo pro Minute fuer ${r.name}" title="Eigene Zahl (10 bis 60.000) oder leer fuer Standard (${formatRate(globalRate)})" />
+            <input type="number" class="recipe-rate-input" min="10" max="60000" step="1" value="${customRate}" placeholder="${ratePlaceholder}" aria-label="Tempo pro Minute fuer ${r.name}" title="${isOn ? `Eigene Zahl (10 bis 60.000) oder leer fuer Turbo-Tempo (${formatRate(globalRate)})` : `Satisfactory Spiel-Standard: ${r.baseRatePerMin} / Min (einfach eigene Zahl eintippen zum Aendern)`}" />
             <span class="recipe-rate-unit">/ Min</span>
-            ${isCustom ? '<button type="button" class="btn btn-ghost recipe-reset-btn" title="Auf Standard zuruecksetzen">&#8634;</button>' : ''}
+            ${isCustom ? '<button type="button" class="btn btn-ghost recipe-reset-btn" title="Auf Spiel-Standard zuruecksetzen">&#8634;</button>' : ''}
             <input type="checkbox" class="toggle recipe-enable-toggle" ${isOn ? 'checked' : ''} aria-label="${r.name} ein- oder ausschalten" />
           </div>
         `;
