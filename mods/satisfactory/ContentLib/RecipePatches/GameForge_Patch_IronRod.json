@@ -1,13 +1,13 @@
 //Game/FactoryGame/Recipes/Constructor/Recipe_IronRod.Recipe_IronRod_C
 {
   "$schema": "https://raw.githubusercontent.com/budak7273/ContentLib_Documentation/main/JsonSchemas/CL_Recipe.json",
-  "ClearIngredients": true,
-  "Ingredients": [],
+  "ClearProducts": true,
   "Products": [
     {
       "Item": "Desc_IronRod",
-      "Amount": 500
+      "Amount": 50
     }
   ],
-  "ManufacturingDuration": 0.1
+  "ManufacturingDuration": 0.25,
+  "RequireItemValidation": false
 }

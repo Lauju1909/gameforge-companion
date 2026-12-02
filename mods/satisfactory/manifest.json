@@ -1,7 +1,8 @@
 {
   "modName": "GameForge Infinite Machines",
-  "version": "2.0.0",
-  "updatedAt": "2026-12-02T12:53:33.894Z",
+  "version": "2.3.0",
+  "mode": "turbo",
+  "updatedAt": "2026-12-02T13:50:16.855Z",
   "patchCount": 38,
   "categories": {
     "smelter": "Schmelzofen & Giesserei (Barren)",

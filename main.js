@@ -464,10 +464,15 @@ ipcMain.handle('satisfactory:installModPack', async (_event, payload) => {
   return { ...res, ownModDeploy: deploy };
 });
 
-ipcMain.handle('satisfactory:toggleOwnMod', (_event, { enabled, categories }) => {
+ipcMain.handle('satisfactory:toggleOwnMod', (_event, { enabled, categories, mode }) => {
   const settings = loadSettings();
   const detected = detector.detectAllGames(settings.customPaths || {});
-  return satisfactoryMod.deployToGame(detected.satisfactory.install.installDir, Boolean(enabled), categories);
+  return satisfactoryMod.deployToGame(
+    detected.satisfactory.install.installDir,
+    Boolean(enabled),
+    categories,
+    mode || 'turbo'
+  );
 });
 
 ipcMain.handle('satisfactory:updateOwnMod', async (_event, categories) => {

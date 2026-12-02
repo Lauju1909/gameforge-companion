@@ -2,7 +2,7 @@ const fs = require('fs');
 const path = require('path');
 const https = require('https');
 
-const MOD_VERSION = '2.0.0';
+const MOD_VERSION = '2.3.0';
 const REPO_MOD_DIR = path.resolve(__dirname, '..', 'mods', 'satisfactory');
 const REPO_PATCHES_DIR = path.join(REPO_MOD_DIR, 'ContentLib', 'RecipePatches');
 const REMOTE_MANIFEST_URL =
@@ -81,37 +81,51 @@ const DEFAULT_CATEGORIES = {
   spaceElevator: true
 };
 
-function buildPatchContent(recipe) {
+// Default mode 'turbo': keeps normal machine inputs (all existing factory belts work!),
+// makes machines 10x-90x faster (0.25s) and outputs 50x (<= stack size) -> massively less material per item!
+function buildPatchContent(recipe, mode = 'turbo') {
+  const safeAmount = Math.min(Number(recipe.amount || 50), 50);
+
   const json = {
     $schema: 'https://raw.githubusercontent.com/budak7273/ContentLib_Documentation/main/JsonSchemas/CL_Recipe.json',
-    ClearIngredients: true,
-    Ingredients: [],
+    ClearProducts: true,
     Products: [
       {
         Item: recipe.product,
-        Amount: recipe.amount
+        Amount: safeAmount
       }
     ],
-    ManufacturingDuration: 0.1
+    ManufacturingDuration: 0.25,
+    RequireItemValidation: false
   };
+
+  if (mode === 'multiplier') {
+    json.ClearIngredients = true;
+    json.Ingredients = [{ Item: recipe.product, Amount: 1 }];
+  } else if (mode === 'zero') {
+    json.ClearIngredients = true;
+    json.Ingredients = [];
+  }
+
   return `${recipe.target}\n${JSON.stringify(json, null, 2)}\n`;
 }
 
-function generateRepoModFiles() {
+function generateRepoModFiles(mode = 'turbo') {
   fs.mkdirSync(REPO_PATCHES_DIR, { recursive: true });
   for (const r of MACHINE_RECIPES) {
-    fs.writeFileSync(path.join(REPO_PATCHES_DIR, r.file), buildPatchContent(r), 'utf8');
+    fs.writeFileSync(path.join(REPO_PATCHES_DIR, r.file), buildPatchContent(r, mode), 'utf8');
   }
   const manifest = {
     modName: 'GameForge Infinite Machines',
     version: MOD_VERSION,
+    mode,
     updatedAt: new Date().toISOString(),
     patchCount: MACHINE_RECIPES.length,
     categories: RECIPE_CATEGORIES,
     files: MACHINE_RECIPES.map((r) => ({ file: r.file, category: r.category, product: r.product }))
   };
   fs.writeFileSync(path.join(REPO_MOD_DIR, 'manifest.json'), JSON.stringify(manifest, null, 2), 'utf8');
-  return { dir: REPO_PATCHES_DIR, count: MACHINE_RECIPES.length, version: MOD_VERSION };
+  return { dir: REPO_PATCHES_DIR, count: MACHINE_RECIPES.length, version: MOD_VERSION, mode };
 }
 
 function getTargetPatchDir(installDir) {
@@ -156,7 +170,92 @@ function removeAllGameForgePatches(targetDir) {
   return removed;
 }
 
-function deployToGame(installDir, enabled = true, categories = DEFAULT_CATEGORIES) {
+const MACHINE_REGEX =
+  /Build_(SmelterMk1|FoundryMk1|ConstructorMk1|AssemblerMk1|ManufacturerMk1|OilRefinery|Blender|Packager|HadronCollider|Converter|QuantumEncoder)/;
+
+function parseItemAmounts(str) {
+  const items = [];
+  if (!str) return items;
+  const regex = /ItemClass="[^"]*\/([^/.']+)\.[^"]*",Amount=(\d+)/g;
+  let m;
+  while ((m = regex.exec(str)) !== null) {
+    items.push({
+      Item: m[1],
+      Amount: parseInt(m[2], 10) || 1
+    });
+  }
+  return items;
+}
+
+function classifyMachineCategory(producedIn) {
+  const s = String(producedIn || '');
+  if (/Build_(SmelterMk1|FoundryMk1)/.test(s)) return 'smelter';
+  if (/Build_ConstructorMk1/.test(s)) return 'constructor';
+  if (/Build_AssemblerMk1/.test(s)) return 'assembler';
+  if (/Build_(ManufacturerMk1|HadronCollider|Converter|QuantumEncoder)/.test(s)) return 'manufacturer';
+  if (/Build_(OilRefinery|Blender|Packager)/.test(s)) return 'refinery';
+  return 'spaceElevator';
+}
+
+function loadAllRecipesFromGameDocs(installDir) {
+  if (!installDir) return null;
+  const docsPath = path.join(installDir, 'CommunityResources', 'Docs', 'en-US.json');
+  if (!fs.existsSync(docsPath)) return null;
+
+  try {
+    const buf = fs.readFileSync(docsPath);
+    // Satisfactory Docs JSON is UTF-16LE (BOM FF FE), fallback to UTF-8 if needed
+    const isUtf16 = buf.length >= 2 && buf[0] === 0xff && buf[1] === 0xfe;
+    const raw = buf.toString(isUtf16 ? 'utf16le' : 'utf8').replace(/^\uFEFF/, '');
+    const docs = JSON.parse(raw);
+    const recipeGroup = docs.find((g) => g.NativeClass && g.NativeClass.includes('FGRecipe'));
+    if (!recipeGroup || !Array.isArray(recipeGroup.Classes)) return null;
+
+    const list = [];
+    for (const c of recipeGroup.Classes) {
+      if (!c.FullName || !c.FullName.includes('/Game/')) continue;
+      if (!MACHINE_REGEX.test(c.mProducedIn || '')) continue;
+
+      const ingredients = parseItemAmounts(c.mIngredients);
+      const products = parseItemAmounts(c.mProduct);
+      if (!ingredients.length || !products.length) continue;
+
+      const target = '/' + c.FullName.replace(/^BlueprintGeneratedClass\s+/, '').trim();
+      const safeName = String(c.ClassName || 'Recipe').replace(/[^a-zA-Z0-9_-]/g, '');
+
+      list.push({
+        category: classifyMachineCategory(c.mProducedIn),
+        file: `GameForge_Patch_All_${safeName}.json`,
+        target,
+        ingredients,
+        products
+      });
+    }
+    return list.length > 0 ? list : null;
+  } catch {
+    return null;
+  }
+}
+
+function buildDynamicRecipePatch(recipe, mode = 'turbo') {
+  const reducedIngredients = recipe.ingredients.map((ing) => ({
+    Item: ing.Item,
+    // Fluids in Satisfactory are in mL (1000 = 1 m3); solids are small ints (<500)
+    Amount: ing.Amount >= 1000 ? 1000 : 1
+  }));
+
+  const json = {
+    $schema: 'https://raw.githubusercontent.com/budak7273/ContentLib_Documentation/main/JsonSchemas/CL_Recipe.json',
+    ClearIngredients: true,
+    Ingredients: mode === 'zero' ? [] : reducedIngredients,
+    ManufacturingDuration: 0.5,
+    RequireItemValidation: false
+  };
+
+  return `${recipe.target}\n${JSON.stringify(json, null, 2)}\n`;
+}
+
+function deployToGame(installDir, enabled = true, categories = DEFAULT_CATEGORIES, mode = 'turbo') {
   const targetDir = getTargetPatchDir(installDir);
   if (!targetDir) {
     return { deployed: false, reason: 'Satisfactory-Installationsordner noch nicht erkannt.' };
@@ -170,15 +269,46 @@ function deployToGame(installDir, enabled = true, categories = DEFAULT_CATEGORIE
   }
 
   const activeCats = { ...DEFAULT_CATEGORIES, ...(categories || {}) };
+
+  // Prefer reading ALL 290+ real machine recipes directly from Satisfactory's own Docs\en-US.json!
+  const allGameRecipes = loadAllRecipesFromGameDocs(installDir);
+  if (allGameRecipes) {
+    let written = 0;
+    for (const r of allGameRecipes) {
+      if (activeCats[r.category] !== false) {
+        fs.writeFileSync(path.join(targetDir, r.file), buildDynamicRecipePatch(r, mode), 'utf8');
+        written += 1;
+      }
+    }
+    return {
+      deployed: written > 0,
+      count: written,
+      totalCount: allGameRecipes.length,
+      source: 'game-docs-all',
+      version: MOD_VERSION,
+      mode,
+      targetDir
+    };
+  }
+
+  // Fallback to bundled 38 core recipes if Docs\en-US.json is absent
   let written = 0;
   for (const r of MACHINE_RECIPES) {
     if (activeCats[r.category]) {
-      fs.writeFileSync(path.join(targetDir, r.file), buildPatchContent(r), 'utf8');
+      fs.writeFileSync(path.join(targetDir, r.file), buildPatchContent(r, mode), 'utf8');
       written += 1;
     }
   }
 
-  return { deployed: written > 0, count: written, totalCount: MACHINE_RECIPES.length, version: MOD_VERSION, targetDir };
+  return {
+    deployed: written > 0,
+    count: written,
+    totalCount: MACHINE_RECIPES.length,
+    source: 'bundled',
+    version: MOD_VERSION,
+    mode,
+    targetDir
+  };
 }
 
 function fetchText(url, redirects = 0) {

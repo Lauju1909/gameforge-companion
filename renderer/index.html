@@ -100,30 +100,30 @@
             <p>Starte direkt mit deinen Optionen, schalte alle Funktionen per Hotkey ein/aus oder kehre per 1-Klick komplett zu Vanilla zurueck.</p>
           </div>
           <div class="hero-actions">
-            <button class="btn btn-primary btn-lg" data-launch="satisfactory">&#9654; Mit Optionen starten</button>
+            <button class="btn btn-primary btn-lg" data-launch="satisfactory">&#9654; Spiel mit Einstellungen starten</button>
             <button class="btn btn-accent-soft btn-lg" id="sf-setup-all-mods">&#9881; Alle Satisfactory-Mods einrichten</button>
-            <button class="btn btn-danger" id="sf-vanilla-btn" title="Entfernt alle Mods &amp; Patches sauber fuer normales Vanilla-Spiel">Vanilla (Alles aus)</button>
-            <button class="btn btn-ghost" id="sf-pick-install" title="Hauptordner mit FactoryGameSteam.exe / FactoryGame.exe waehlen (NICHT Dokumente)">Spiel-Ordner (mit .exe)</button>
+            <button class="btn btn-danger" id="sf-vanilla-btn" title="Entfernt alle Mods &amp; Patches sauber fuer normales Spiel">Alles ausschalten (Normales Spiel)</button>
+            <button class="btn btn-ghost" id="sf-pick-install" title="Hauptordner mit FactoryGameSteam.exe / FactoryGame.exe waehlen (NICHT Dokumente)">Satisfactory-Ordner waehlen</button>
           </div>
         </div>
 
         <div class="status-strip">
           <div style="display:flex;gap:14px;flex-wrap:wrap;align-items:center;">
-            <span>Mod-Loader: <strong id="sf-sml-state">Pruefe...</strong></span>
-            <span>Eigene Mod: <strong id="sf-ownmod-state">Pruefe...</strong></span>
+            <span>Mod-Manager Status: <strong id="sf-sml-state">Pruefe...</strong></span>
+            <span>Maschinen-Turbo: <strong id="sf-ownmod-state">Pruefe...</strong></span>
           </div>
           <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
-            <label for="sf-profile-select" style="font-size:12px;color:var(--text-muted);">SMM-Profil:</label>
-            <select id="sf-profile-select" class="select-input select-sm" aria-label="Satisfactory Mod-Manager Profil auswaehlen">
+            <label for="sf-profile-select" style="font-size:12px;color:var(--text-muted);">Mod-Manager Profil:</label>
+            <select id="sf-profile-select" class="select-input select-sm" aria-label="Mod-Manager Profil auswaehlen">
               <option value="Default">Default</option>
             </select>
-            <input type="text" id="sf-new-profile-name" class="text-input-sm" placeholder="Neues Profil..." aria-label="Name fuer neues SMM Profil" />
-            <button class="btn btn-secondary btn-sm" id="sf-create-profile-btn">+ Erstellen</button>
-            <label style="display:flex;align-items:center;gap:6px;font-size:12px;cursor:pointer;">
-              <input type="checkbox" id="sf-autoSend" checked /> Auto-Send
+            <input type="text" id="sf-new-profile-name" class="text-input-sm" placeholder="Neuer Profilname..." aria-label="Name fuer neues Profil" />
+            <button class="btn btn-secondary btn-sm" id="sf-create-profile-btn">+ Neues Profil</button>
+            <label style="display:flex;align-items:center;gap:6px;font-size:12px;cursor:pointer;" title="Sendet Tastenbefehle automatisch direkt in das laufende Satisfactory">
+              <input type="checkbox" id="sf-autoSend" checked /> Befehle direkt senden
             </label>
-            <label style="display:flex;align-items:center;gap:6px;font-size:12px;cursor:pointer;">
-              <input type="checkbox" id="sf-autoBackup" checked /> Auto-Backup
+            <label style="display:flex;align-items:center;gap:6px;font-size:12px;cursor:pointer;" title="Erstellt vor jedem Spielstart eine Sicherheitskopie deines Spielstands">
+              <input type="checkbox" id="sf-autoBackup" checked /> Spielstand sichern
             </label>
           </div>
         </div>
@@ -142,10 +142,10 @@
 
         <!-- Clean Sub-Navigation for Satisfactory -->
         <div class="subtab-bar" role="tablist" aria-label="Satisfactory Bereiche">
-          <button class="subtab active" role="tab" aria-selected="true" data-sftab="trainer">Trainer &amp; Hotkeys</button>
-          <button class="subtab" role="tab" aria-selected="false" data-sftab="ownmod">Eigene Maschinen-Mod (38 Rezepte)</button>
-          <button class="subtab" role="tab" aria-selected="false" data-sftab="saves">Item-Spawner &amp; Savegames</button>
-          <button class="subtab" role="tab" aria-selected="false" data-sftab="guide">Anleitung &amp; Hilfe</button>
+          <button class="subtab active" role="tab" aria-selected="true" data-sftab="trainer">1. Cheats &amp; Tasten (Hotkeys)</button>
+          <button class="subtab" role="tab" aria-selected="false" data-sftab="ownmod">2. Maschinen-Turbo (Alle 290+ Rezepte)</button>
+          <button class="subtab" role="tab" aria-selected="false" data-sftab="saves">3. Gegenstaende &amp; Spielstaende</button>
+          <button class="subtab" role="tab" aria-selected="false" data-sftab="guide">4. Anleitung &amp; Hilfe</button>
         </div>
 
         <!-- Subtab 1: Trainer & Hotkeys -->
@@ -233,16 +233,24 @@
         <div class="subtab-pane" id="sftab-ownmod">
           <div class="card">
             <div class="card-header">
-              <h2>Eigene Satisfactory-Mod: Normale Maschinen ohne Material &amp; Zeit</h2>
+              <h2>Maschinen-Turbo: Alle 290+ Rezepte schneller &amp; sparsamer</h2>
               <div style="display:flex;gap:8px;">
-                <button class="btn btn-primary btn-sm" id="sf-update-ownmod">Eigene Mod updaten</button>
-                <button class="btn btn-danger btn-sm" id="sf-disable-ownmod">Nur eigene Mod ausschalten</button>
+                <button class="btn btn-primary btn-sm" id="sf-update-ownmod">Rezepte online aktualisieren</button>
+                <button class="btn btn-danger btn-sm" id="sf-disable-ownmod">Maschinen-Turbo ausschalten (Normal)</button>
               </div>
             </div>
 
             <p style="font-size:12.5px;color:var(--text-muted);line-height:1.45;">
-              Waehle genau aus, welche Maschinen-Kategorien mit <strong>0 Material</strong> und <strong>0,1 s Produktionszeit</strong> laufen sollen. Alles wirkt nur zur Laufzeit ueber ContentLib &ndash; sobald du eine Kategorie oder die Mod ausschaltest, laufen alle Maschinen wieder 100% normal im Vanilla-Zustand!
+              Liest automatisch <strong>alle Maschinen-Rezepte (ca. 290+ inkl. aller Alternativ-Rezepte!)</strong> direkt aus deinem Satisfactory-Ordner. Im Standard-Modus <strong>Schneller &amp; weniger Material</strong> bleiben alle normalen Eingaenge und Foerderbaender erhalten, aber jedes Rezept kostet nur noch <strong>1 Stueck pro Material</strong> (Fluessigkeiten max. 1 m&sup3;) und dauert nur <strong>0,5 Sekunden</strong>!
             </p>
+
+            <div class="form-group">
+              <label for="sf-ownmod-mode">Maschinen-Modus</label>
+              <select id="sf-ownmod-mode" class="select-input">
+                <option value="turbo" selected>Schneller &amp; weniger Material: 1x Material &amp; 0,5 s fuer ALLE Rezepte (Empfohlen)</option>
+                <option value="zero">0 Material: 0 Eingang &amp; 0,5 s (Experimentell)</option>
+              </select>
+            </div>
 
             <div class="trainer-grid-2" id="sf-categories-grid">
               <label class="trainer-row">

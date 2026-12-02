@@ -19,8 +19,9 @@ async function run() {
     const lines = raw.split(/\r?\n/);
     assert.ok(lines[0].startsWith('//Game/FactoryGame/Recipes/'), `Invalid target line in ${r.file}`);
     const parsed = JSON.parse(lines.slice(1).join('\n'));
-    assert.strictEqual(parsed.ClearIngredients, true);
-    assert.strictEqual(parsed.ManufacturingDuration, 0.1);
+    assert.strictEqual(parsed.ClearProducts, true);
+    assert.strictEqual(parsed.ManufacturingDuration, 0.25);
+    assert.ok(parsed.Products[0].Amount <= 50, 'Amount must not exceed stack size');
     assert.strictEqual(parsed.Products[0].Item, r.product);
   }
   console.log(`PASS: All ${gen.count} ContentLib RecipePatches + manifest.json valid.`);
@@ -35,7 +36,7 @@ async function run() {
   console.log('\n=== 3. Satisfactory SMM-Safe Mod Install, Category Toggle & Clean Vanilla Restore ===');
   const userData = path.join(process.env.APPDATA, 'gameforge-companion');
 
-  // Test partial categories (smelter=5 + constructor=13 => 18)
+  // Test partial categories (smelter + constructor only)
   const partial = sfMod.deployToGame(sfInstallDir, true, {
     smelter: true,
     constructor: true,
@@ -44,8 +45,8 @@ async function run() {
     refinery: false,
     spaceElevator: false
   });
-  assert.strictEqual(partial.count, 18, `Expected 18 partial patches, got ${partial.count}`);
-  console.log('PASS: Partial category toggle wrote exactly 18 patches.');
+  assert.ok(partial.count > 10 && partial.count < partial.totalCount, `Expected partial subset, got ${partial.count}/${partial.totalCount}`);
+  console.log(`PASS: Partial category toggle wrote ${partial.count}/${partial.totalCount} patches.`);
 
   // Test clean Vanilla mode (everything OFF)
   sfMod.deployToGame(sfInstallDir, false);
@@ -59,14 +60,14 @@ async function run() {
   // Test re-enabling WITH ALREADY-REGISTERED ficsit/SMM installation
   await ficsit.installModPack(userData, ['ContentLib', 'UtilityMod', 'EasyCheat'], sfInstallDir, () => {});
   const fullDeploy = sfMod.deployToGame(sfInstallDir, true);
-  assert.strictEqual(fullDeploy.count, 38, 'Expected all 38 patches active');
+  assert.ok(fullDeploy.count >= 250, `Expected 250+ all-recipe patches from en-US.json, got ${fullDeploy.count}`);
   const modsDir = path.join(sfInstallDir, 'FactoryGame', 'Mods');
   for (const modFolder of ['SML', 'ContentLib', 'UtilityMod', 'EasyCheat']) {
     assert.ok(fs.existsSync(path.join(modsDir, modFolder)), `Missing ${modFolder} in FactoryGame\\Mods`);
   }
   const ficsitActiveStatus = await ficsit.getStatus(userData, sfInstallDir);
   assert.strictEqual(ficsitActiveStatus.vanillaMode, false, 'Expected vanillaMode=false after install');
-  console.log('PASS: SMM-safe re-enable verified (SML, ContentLib, UtilityMod, EasyCheat + 38 patches active).');
+  console.log(`PASS: SMM-safe re-enable verified (SML, ContentLib, UtilityMod, EasyCheat + ${fullDeploy.count} ALL-recipe patches active).`);
 
   console.log('\n=== 4. Factorio Own Mod Install & Clean Vanilla Uninstall ===');
   const facTmp = fs.mkdtempSync(path.join(os.tmpdir(), 'gf-fac-'));
@@ -121,6 +122,22 @@ async function run() {
   assert.strictEqual(upd.version, updater.getLocalVersion());
   assert.ok(upd.remoteVersion, 'Should fetch remote release version via HTTPS');
   console.log(`PASS: Standalone HTTPS updater works (local v${upd.version}, remote v${upd.remoteVersion}).`);
+
+  console.log('\n=== 7. Full UI HTML IDs <-> app.js <-> preload.js <-> main.js IPC Wiring Audit ===');
+  const root = path.resolve(__dirname, '..');
+  const html = fs.readFileSync(path.join(root, 'renderer', 'index.html'), 'utf8');
+  const appJs = fs.readFileSync(path.join(root, 'renderer', 'app.js'), 'utf8');
+  const preloadJs = fs.readFileSync(path.join(root, 'preload.js'), 'utf8');
+  const mainJs = fs.readFileSync(path.join(root, 'main.js'), 'utf8');
+
+  const idRefs = [...appJs.matchAll(/getElementById\(['"]([^'"]+)['"]\)/g)].map((m) => m[1]);
+  const missingIds = idRefs.filter((id) => !html.includes(`id="${id}"`));
+  assert.strictEqual(missingIds.length, 0, `Missing HTML IDs: ${missingIds.join(', ')}`);
+
+  const ipcRefs = [...preloadJs.matchAll(/ipcRenderer\.invoke\(['"]([^'"]+)['"]/g)].map((m) => m[1]);
+  const missingHandlers = ipcRefs.filter((ch) => !mainJs.includes(`ipcMain.handle('${ch}'`));
+  assert.strictEqual(missingHandlers.length, 0, `Missing IPC handlers: ${missingHandlers.join(', ')}`);
+  console.log(`PASS: All ${idRefs.length} UI element IDs & all ${ipcRefs.length} IPC channels verified 100%!`);
 
   console.log('\nALL TESTS PASSED 100%!');
 }

@@ -472,12 +472,14 @@ document.getElementById('sf-vanilla-btn').addEventListener('click', async (e) =>
 
 document.getElementById('sf-apply-ownmod').addEventListener('click', async () => {
   try {
+    const mode = document.getElementById('sf-ownmod-mode')?.value || 'multiplier';
     const res = await window.api.satisfactory.toggleOwnMod({
       enabled: true,
-      categories: readSatisfactoryCategories()
+      categories: readSatisfactoryCategories(),
+      mode
     });
     await loadSatisfactory();
-    showToast(`Eigene Maschinen-Mod aktualisiert (${res.count} Rezepte aktiv)!`, 'success');
+    showToast(`Eigene Maschinen-Mod aktualisiert (${res.count} Rezepte, Modus: ${mode === 'zero' ? '0 Material' : '1x -> 50x'})!`, 'success');
   } catch (err) {
     showToast(err.message || 'Kategorien konnten nicht angewendet werden.', 'error');
   }
