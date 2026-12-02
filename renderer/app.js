@@ -473,7 +473,7 @@ function renderRecipeAccordion() {
       if (filter === 'disabled' && isOn) return false;
 
       if (search) {
-        const hay = `${r.name} ${r.productsText || ''} ${r.machine} ${meta.title}`.toLowerCase();
+        const hay = `${r.name} ${r.ingredientsText || ''} ${r.productsText || ''} ${r.machine} ${meta.title}`.toLowerCase();
         if (!hay.includes(search)) return false;
       }
       return true;
@@ -557,6 +557,7 @@ function renderRecipeAccordion() {
               <span>${r.name}</span>
               ${r.isAlternate ? '<span class="recipe-alt-badge">Alternativ</span>' : ''}
             </div>
+            ${r.ingredientsText || r.productsText ? `<div class="recipe-item-sub" style="color:#cbd5e1;"><strong>Rezept:</strong> ${r.ingredientsText || '?'} &rarr; ${r.productsText || r.name}</div>` : ''}
             <div class="recipe-item-sub">${r.machine} &bull; Normal: ${r.baseRatePerMin} ${r.unit} &bull; Eingestellt: <strong>${isOn ? formatRate(effectiveRate) : 'Normal (Aus)'}</strong></div>
           </div>
           <div class="recipe-item-controls">

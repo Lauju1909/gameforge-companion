@@ -430,6 +430,7 @@ function loadAllRecipesFromGameDocs(installDir, forceRefresh = false) {
       for (const c of g.Classes) {
         if (c.ClassName && c.mDisplayName) {
           itemNames.set(c.ClassName, c.mDisplayName);
+          itemNames.set(c.ClassName.replace(/_C$/, ''), c.mDisplayName);
         }
       }
     }
@@ -460,9 +461,20 @@ function loadAllRecipesFromGameDocs(installDir, forceRefresh = false) {
       const baseRatePerMin = Math.round(((prodUnits * 60) / duration) * 10) / 10;
       const displayName = String(c.mDisplayName || safeName).trim();
       const isAlternate = /^(Alternate|Alternativ):/i.test(displayName) || /Alternate/i.test(safeName);
-      const prodNames = products
-        .map((p) => itemNames.get(p.Item) || p.Item.replace(/^Desc_/, '').replace(/_C$/, ''))
-        .join(', ');
+      const formatParts = (arr) =>
+        arr
+          .map((p) => {
+            const label = itemNames.get(p.Item) || p.Item.replace(/^Desc_/, '').replace(/_C$/, '');
+            if (p.Amount >= 1000) {
+              const m3 = Math.round((p.Amount / 1000) * 10) / 10;
+              return `${m3} m\u00b3 ${label}`;
+            }
+            return `${p.Amount}x ${label}`;
+          })
+          .join(' + ');
+
+      const ingredientsText = ingredients.length ? formatParts(ingredients) : 'Nur Strom (0 Material)';
+      const productsText = formatParts(products);
 
       list.push({
         id: safeName,
@@ -472,7 +484,8 @@ function loadAllRecipesFromGameDocs(installDir, forceRefresh = false) {
         machine: getMachineLabel(c.mProducedIn),
         baseRatePerMin,
         unit: isFluid ? 'm\u00b3/Min' : 'Stueck/Min',
-        productsText: prodNames,
+        ingredientsText,
+        productsText,
         file: `GameForge_Patch_All_${safeName}.json`,
         target,
         ingredients,
@@ -510,6 +523,7 @@ function getRecipeCatalog(installDir) {
         machine: r.machine,
         baseRatePerMin: r.baseRatePerMin,
         unit: r.unit,
+        ingredientsText: r.ingredientsText,
         productsText: r.productsText
       }))
     };
