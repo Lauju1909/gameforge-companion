@@ -539,29 +539,66 @@ document.getElementById('sf-open-ficsit').addEventListener('click', () => {
   window.api.games.openUrl('https://ficsit.app/');
 });
 
+const sfProgressPanel = document.getElementById('sf-progress-panel');
+const sfProgressStep = document.getElementById('sf-progress-step');
+const sfProgressPct = document.getElementById('sf-progress-pct');
+const sfProgressFill = document.getElementById('sf-progress-fill');
+const sfProgressLog = document.getElementById('sf-progress-log');
+
+window.api.satisfactory.onInstallProgress(({ percent, step, log }) => {
+  sfProgressPanel.style.display = 'flex';
+  if (typeof percent === 'number') {
+    sfProgressPct.textContent = `${percent}%`;
+    sfProgressFill.style.width = `${percent}%`;
+  }
+  if (step) sfProgressStep.textContent = step;
+  if (log) {
+    sfProgressLog.textContent += (sfProgressLog.textContent ? '\n' : '') + log;
+    sfProgressLog.scrollTop = sfProgressLog.scrollHeight;
+  }
+});
+
 async function setupAllSatisfactoryMods(btn) {
   btn.disabled = true;
   const origText = btn.textContent;
   btn.textContent = 'Richte Satisfactory-Mods ein...';
-  showToast('Richte nur Satisfactory ein (SML + ContentLib + Pak Utility + EasyCheat + Item Dispenser + eigene Maschinen-Mod + Konsole)...', 'info');
+
+  sfProgressPanel.style.display = 'flex';
+  sfProgressPct.textContent = '2%';
+  sfProgressFill.style.width = '2%';
+  sfProgressStep.textContent = 'Starte Satisfactory Mod-Einrichtung...';
+  sfProgressLog.textContent = '[Start] Speichere Profil & schalte Konsole (F6) frei...';
+
   try {
     await window.api.satisfactory.saveProfile(readSatisfactoryForm());
     await window.api.satisfactory.enableConsole();
     const res = await window.api.satisfactory.installModPack([
       'ContentLib',
       'UtilityMod',
-      'EasyCheat',
-      'ItemDispenser'
+      'EasyCheat'
     ]);
     await loadSatisfactory();
     showToast(`Alle Satisfactory-Mods komplett eingerichtet (${res.mods.join(', ')} + 17 Maschinen-Patches)!`, 'success');
   } catch (err) {
+    sfProgressStep.textContent = 'Fehler bei der Einrichtung';
+    sfProgressLog.textContent += `\n[FEHLER] ${err.message || 'Unbekannter Fehler'}`;
+    sfProgressLog.scrollTop = sfProgressLog.scrollHeight;
     showToast(err.message || 'Satisfactory-Mods konnten nicht eingerichtet werden.', 'error');
   } finally {
     btn.disabled = false;
     btn.textContent = origText;
   }
 }
+
+document.getElementById('sf-pick-install').addEventListener('click', async () => {
+  const updated = await window.api.games.pickFolder('satisfactory', 'installDir');
+  if (updated) {
+    detectedGames = updated;
+    await refreshDetection();
+    await loadSatisfactory();
+    showToast('Satisfactory Spiel-Ordner gespeichert!', 'success');
+  }
+});
 
 document.getElementById('sf-setup-all-mods').addEventListener('click', (e) => setupAllSatisfactoryMods(e.currentTarget));
 document.getElementById('sf-install-modpack').addEventListener('click', (e) => setupAllSatisfactoryMods(e.currentTarget));

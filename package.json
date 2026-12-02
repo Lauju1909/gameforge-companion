@@ -1,6 +1,6 @@
 {
   "name": "gameforge-companion",
-  "version": "1.8.0",
+  "version": "1.9.0",
   "description": "Singleplayer Game Companion & Trainer UI for Satisfactory, Factorio, and RimWorld with GitHub Auto-Updater",
   "main": "main.js",
   "scripts": {

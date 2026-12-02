@@ -45,7 +45,12 @@ contextBridge.exposeInMainWorld('api', {
     copyCommand: (text) => ipcRenderer.invoke('satisfactory:copyCommand', text),
     sendCommand: (text) => ipcRenderer.invoke('satisfactory:sendCommand', text),
     ficsitStatus: () => ipcRenderer.invoke('satisfactory:ficsitStatus'),
-    installModPack: (modRefs) => ipcRenderer.invoke('satisfactory:installModPack', modRefs)
+    installModPack: (modRefs) => ipcRenderer.invoke('satisfactory:installModPack', modRefs),
+    onInstallProgress: (callback) => {
+      const handler = (_event, payload) => callback(payload);
+      ipcRenderer.on('satisfactory:installProgress', handler);
+      return () => ipcRenderer.removeListener('satisfactory:installProgress', handler);
+    }
   },
   updater: {
     info: () => ipcRenderer.invoke('updater:info'),

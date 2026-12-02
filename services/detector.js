@@ -126,7 +126,19 @@ function detectAllGames(customPaths = {}) {
 
   for (const gameId of ['satisfactory', 'factorio', 'rimworld']) {
     const install = findGameExecutable(gameId);
-    const dataPaths = { ...defaults[gameId], ...(customPaths[gameId] || {}) };
+    const custom = customPaths[gameId] || {};
+    if (custom.installDir && fs.existsSync(custom.installDir)) {
+      install.installDir = custom.installDir;
+      install.found = true;
+      for (const relExe of GAME_EXE_CANDIDATES[gameId] || []) {
+        const candidate = path.join(custom.installDir, relExe);
+        if (fs.existsSync(candidate)) {
+          install.exePath = candidate;
+          break;
+        }
+      }
+    }
+    const dataPaths = { ...defaults[gameId], ...custom };
 
     result[gameId] = {
       id: gameId,

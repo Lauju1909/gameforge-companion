@@ -344,9 +344,22 @@
           <div class="hero-actions">
             <button class="btn btn-primary btn-lg" data-launch="satisfactory">&#9654; Mit Optionen starten</button>
             <button class="btn btn-accent-soft btn-lg" id="sf-setup-all-mods">&#9881; Alle Satisfactory-Mods einrichten</button>
+            <button class="btn btn-secondary" id="sf-pick-install">Spiel-Ordner</button>
             <button class="btn btn-secondary" id="sf-open-saves">Saves-Ordner</button>
-            <button class="btn btn-ghost" id="sf-pick-saves">Pfad aendern</button>
+            <button class="btn btn-ghost" id="sf-pick-saves">Saves-Pfad</button>
           </div>
+        </div>
+
+        <!-- Live Mod Download & Setup Progress Box -->
+        <div class="progress-panel" id="sf-progress-panel" style="display:none;">
+          <div class="progress-header">
+            <span class="progress-step" id="sf-progress-step">Initialisiere...</span>
+            <strong class="progress-pct" id="sf-progress-pct">0%</strong>
+          </div>
+          <div class="progress-track">
+            <div class="progress-fill" id="sf-progress-fill" style="width: 0%;"></div>
+          </div>
+          <pre class="progress-log" id="sf-progress-log"></pre>
         </div>
 
         <div class="status-strip">

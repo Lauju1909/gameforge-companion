@@ -379,8 +379,29 @@ ipcMain.handle('satisfactory:ficsitStatus', () => {
 ipcMain.handle('satisfactory:installModPack', async (_event, modRefs) => {
   const settings = loadSettings();
   const detected = detector.detectAllGames(settings.customPaths || {});
-  const res = await ficsit.installModPack(app.getPath('userData'), modRefs);
-  const deploy = satisfactoryMod.deployToGame(detected.satisfactory.install.installDir, true);
+  const installDir = detected.satisfactory.install.installDir;
+
+  const emit = (payload) => {
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.webContents.send('satisfactory:installProgress', payload);
+    }
+  };
+
+  const res = await ficsit.installModPack(app.getPath('userData'), modRefs, installDir, emit);
+
+  emit({
+    percent: 96,
+    step: 'Kopiere 17 eigene ContentLib Maschinen-Patches...',
+    log: '[GameForge] Kopiere 17 Rezept-Patches nach FactoryGame\\Configs\\ContentLib\\RecipePatches...'
+  });
+  const deploy = satisfactoryMod.deployToGame(installDir, true);
+
+  emit({
+    percent: 100,
+    step: 'Fertig! Alle Satisfactory-Mods sind eingerichtet.',
+    log: `[Fertig] ${deploy.deployed ? `${deploy.count} Maschinen-Patches aktiv in ${deploy.targetDir}` : deploy.reason}`
+  });
+
   return { ...res, ownModDeploy: deploy };
 });
 
