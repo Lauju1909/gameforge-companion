@@ -366,6 +366,13 @@ function formatRate(val) {
   return `${Math.round(Number(val) || 0).toLocaleString('de-DE')} / Min`;
 }
 
+function computeCyclePreview(targetPerMin) {
+  const rate = Math.max(10, Math.min(60000, Number(targetPerMin) || 10000));
+  const outputAmount = Math.min(50, Math.max(1, Math.ceil(rate / 50)));
+  const duration = Math.max(0.05, Number(((outputAmount * 60) / rate).toFixed(3)));
+  return { outputAmount, duration, rate };
+}
+
 function updateSaveBadge(text) {
   const badge = document.getElementById('sf-settings-save-badge');
   if (badge) badge.textContent = text;
@@ -598,6 +605,12 @@ function renderRecipeAccordion() {
         const isCustom = typeof ov.enabled === 'boolean' || customRate !== '';
         const effectiveRate = customRate || globalRate;
 
+        const cycle = computeCyclePreview(effectiveRate);
+        const durStr = String(cycle.duration).replace('.', ',');
+        const activeText = isOn
+          ? `${formatRate(effectiveRate)} (${cycle.outputAmount} Stueck alle ${durStr} s)`
+          : 'Spiel-Standard (Normal)';
+
         const rowEl = document.createElement('div');
         rowEl.className = `recipe-item-row${isCustom ? ' is-custom' : ''}${!isOn ? ' is-disabled' : ''}`;
         rowEl.innerHTML = `
@@ -607,7 +620,7 @@ function renderRecipeAccordion() {
               ${r.isAlternate ? '<span class="recipe-alt-badge">Alternativ</span>' : ''}
             </div>
             ${r.ingredientsText || r.productsText ? `<div class="recipe-item-sub" style="color:#cbd5e1;"><strong>Rezept:</strong> ${r.ingredientsText || '?'} &rarr; ${r.productsText || r.name}</div>` : ''}
-            <div class="recipe-item-sub">${r.machine} &bull; Spiel-Standard: ${r.baseRatePerMin} ${r.unit} &bull; Aktiv: <strong>${isOn ? formatRate(effectiveRate) : 'Spiel-Standard (Normal)'}</strong></div>
+            <div class="recipe-item-sub">${r.machine} &bull; Spiel-Standard: ${r.baseRatePerMin} ${r.unit} &bull; Aktiv: <strong>${activeText}</strong></div>
           </div>
           <div class="recipe-item-controls">
             <input type="number" class="recipe-rate-input" min="10" max="60000" step="1" value="${customRate}" placeholder="${globalRate}" aria-label="Tempo pro Minute fuer ${r.name}" title="Eigene Zahl (10 bis 60.000) oder leer fuer Standard (${formatRate(globalRate)})" />
