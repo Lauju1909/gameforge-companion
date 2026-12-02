@@ -60,6 +60,11 @@ contextBridge.exposeInMainWorld('api', {
     info: () => ipcRenderer.invoke('updater:info'),
     check: () => ipcRenderer.invoke('updater:check'),
     apply: () => ipcRenderer.invoke('updater:apply'),
-    relaunch: () => ipcRenderer.invoke('updater:relaunch')
+    relaunch: () => ipcRenderer.invoke('updater:relaunch'),
+    onDownloadProgress: (callback) => {
+      const handler = (_event, payload) => callback(payload);
+      ipcRenderer.on('updater:downloadProgress', handler);
+      return () => ipcRenderer.removeListener('updater:downloadProgress', handler);
+    }
   }
 });

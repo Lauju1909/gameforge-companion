@@ -71,7 +71,7 @@ function fetchJson(url, redirects = 0) {
   });
 }
 
-function downloadBinary(url, destPath, redirects = 0) {
+function downloadBinary(url, destPath, onProgress = () => {}, redirects = 0) {
   return new Promise((resolve, reject) => {
     if (redirects > 5) return reject(new Error('Zu viele Weiterleitungen beim Download.'));
     fs.mkdirSync(path.dirname(destPath), { recursive: true });
@@ -80,12 +80,32 @@ function downloadBinary(url, destPath, redirects = 0) {
       .get(url, { headers: { 'User-Agent': 'GameForge-Companion-Updater' } }, (res) => {
         if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) {
           res.resume();
-          return resolve(downloadBinary(res.headers.location, destPath, redirects + 1));
+          return resolve(downloadBinary(res.headers.location, destPath, onProgress, redirects + 1));
         }
         if (res.statusCode !== 200) {
           res.resume();
           return reject(new Error(`Download fehlgeschlagen (HTTP ${res.statusCode}).`));
         }
+
+        const total = parseInt(res.headers['content-length'] || '0', 10);
+        let received = 0;
+        let lastPct = -1;
+
+        res.on('data', (chunk) => {
+          received += chunk.length;
+          if (total > 0) {
+            const pct = Math.min(100, Math.floor((received / total) * 100));
+            if (pct !== lastPct) {
+              lastPct = pct;
+              onProgress({
+                percent: pct,
+                receivedMB: (received / (1024 * 1024)).toFixed(1),
+                totalMB: (total / (1024 * 1024)).toFixed(1)
+              });
+            }
+          }
+        });
+
         const tmpPath = `${destPath}.part`;
         const out = fs.createWriteStream(tmpPath);
         res.pipe(out);
@@ -131,6 +151,7 @@ async function checkForUpdates() {
   cachedLatest = {
     remoteVersion,
     releaseUrl: release.html_url,
+    releaseNotes: String(release.body || '').trim(),
     assetName: exeAsset ? exeAsset.name : null,
     downloadUrl: exeAsset ? exeAsset.browser_download_url : null
   };
@@ -139,15 +160,16 @@ async function checkForUpdates() {
     configured: true,
     version: localVersion,
     remoteVersion,
+    releaseNotes: cachedLatest.releaseNotes,
     updateAvailable,
     assetName: cachedLatest.assetName,
     message: updateAvailable
-      ? `Update v${remoteVersion} verfuegbar!`
-      : `App ist aktuell (v${localVersion}).`
+      ? `Neue Version v${remoteVersion} verfuegbar!`
+      : `Du hast bereits die neueste Version (v${localVersion}).`
   };
 }
 
-async function applyUpdate() {
+async function applyUpdate(onProgress = () => {}) {
   if (!cachedLatest || !cachedLatest.downloadUrl) {
     await checkForUpdates();
   }
@@ -159,7 +181,7 @@ async function applyUpdate() {
   const targetDir = process.env.PORTABLE_EXECUTABLE_DIR || path.join(os.homedir(), 'Downloads');
   const targetFile = path.join(targetDir, cachedLatest.assetName || `GameForge-Companion-${cachedLatest.remoteVersion}.exe`);
 
-  await downloadBinary(cachedLatest.downloadUrl, targetFile);
+  await downloadBinary(cachedLatest.downloadUrl, targetFile, onProgress);
 
   const child = spawn(targetFile, [], {
     cwd: targetDir,

@@ -467,7 +467,11 @@ ipcMain.handle('satisfactory:setVanilla', async (_event, vanilla) => {
 ipcMain.handle('updater:info', () => updater.getRepoInfo());
 ipcMain.handle('updater:check', () => updater.checkForUpdates());
 ipcMain.handle('updater:apply', async () => {
-  const result = await updater.applyUpdate();
+  const result = await updater.applyUpdate((progress) => {
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.webContents.send('updater:downloadProgress', progress);
+    }
+  });
   return result;
 });
 ipcMain.handle('updater:relaunch', () => {

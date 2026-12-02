@@ -1,5 +1,26 @@
 let detectedGames = {};
 let activeRimworldSave = null;
+let speechEnabled = localStorage.getItem('gf_speech') === 'true';
+let highContrastEnabled = localStorage.getItem('gf_high_contrast') === 'true';
+
+function announceForScreenReader(text, speakAloud = true) {
+  const sr = document.getElementById('sr-announcer');
+  if (sr) {
+    sr.textContent = '';
+    setTimeout(() => { sr.textContent = text; }, 30);
+  }
+  if (speakAloud && speechEnabled && window.speechSynthesis) {
+    try {
+      window.speechSynthesis.cancel();
+      const utter = new SpeechSynthesisUtterance(String(text));
+      utter.lang = 'de-DE';
+      utter.rate = 1.05;
+      window.speechSynthesis.speak(utter);
+    } catch {
+      // ignore TTS errors
+    }
+  }
+}
 
 function showToast(message, type = 'info') {
   const container = document.getElementById('toast-container');
@@ -7,8 +28,60 @@ function showToast(message, type = 'info') {
   el.className = `toast ${type}`;
   el.textContent = message;
   container.appendChild(el);
-  setTimeout(() => el.remove(), 3500);
+  announceForScreenReader(message);
+  setTimeout(() => el.remove(), 4000);
 }
+
+// ==================== ACCESSIBILITY CONTROLS ====================
+function applyAccessibilityState() {
+  document.body.classList.toggle('high-contrast', highContrastEnabled);
+  const contrastBtn = document.getElementById('btn-a11y-contrast');
+  const speechBtn = document.getElementById('btn-a11y-speech');
+  if (contrastBtn) {
+    contrastBtn.classList.toggle('pinned', highContrastEnabled);
+    contrastBtn.setAttribute('aria-pressed', String(highContrastEnabled));
+  }
+  if (speechBtn) {
+    speechBtn.classList.toggle('pinned', speechEnabled);
+    speechBtn.setAttribute('aria-pressed', String(speechEnabled));
+  }
+}
+applyAccessibilityState();
+
+document.getElementById('btn-a11y-contrast').addEventListener('click', () => {
+  highContrastEnabled = !highContrastEnabled;
+  localStorage.setItem('gf_high_contrast', String(highContrastEnabled));
+  applyAccessibilityState();
+  showToast(
+    highContrastEnabled ? 'Hoher Kontrast und grosse Schrift aktiviert.' : 'Standard-Ansicht wiederhergestellt.',
+    'success'
+  );
+});
+
+document.getElementById('btn-a11y-speech').addEventListener('click', () => {
+  speechEnabled = !speechEnabled;
+  localStorage.setItem('gf_speech', String(speechEnabled));
+  applyAccessibilityState();
+  showToast(
+    speechEnabled ? 'Sprachausgabe aktiviert. Elemente werden jetzt vorgelesen.' : 'Sprachausgabe deaktiviert.',
+    'success'
+  );
+});
+
+// Read focused controls aloud when Speech mode is enabled (for blind users navigating with Tab)
+document.addEventListener('focusin', (e) => {
+  if (!speechEnabled) return;
+  const el = e.target;
+  if (!el) return;
+  const label =
+    el.getAttribute('aria-label') ||
+    el.closest('.trainer-row')?.querySelector('.trainer-name')?.textContent ||
+    el.textContent?.trim();
+  if (label) {
+    const state = el.type === 'checkbox' ? (el.checked ? ', aktiviert' : ', deaktiviert') : '';
+    announceForScreenReader(`${label}${state}`, true);
+  }
+});
 
 // ==================== WINDOW CONTROLS & HOTKEYS ====================
 document.getElementById('btn-min').addEventListener('click', () => window.api.window.minimize());
@@ -730,11 +803,113 @@ document.getElementById('rw-pick-saves').addEventListener('click', async () => {
   }
 });
 
-// ==================== STANDALONE HTTPS AUTO-UPDATER ====================
+// ==================== STANDALONE HTTPS AUTO-UPDATER & JA/NEIN MODAL ====================
 const versionPill = document.getElementById('app-version-pill');
 const updaterStatus = document.getElementById('updater-status');
 const btnCheckUpdate = document.getElementById('btn-check-update');
 const btnApplyUpdate = document.getElementById('btn-apply-update');
+
+const updateBackdrop = document.getElementById('update-modal-backdrop');
+const updateModalIcon = document.getElementById('update-modal-icon');
+const updateModalTitle = document.getElementById('update-modal-title');
+const updateModalVersions = document.getElementById('update-modal-versions');
+const updateModalDesc = document.getElementById('update-modal-desc');
+const updateModalNotes = document.getElementById('update-modal-notes');
+const updateModalProgress = document.getElementById('update-modal-progress');
+const updateDlLabel = document.getElementById('update-dl-label');
+const updateDlPct = document.getElementById('update-dl-pct');
+const updateDlFill = document.getElementById('update-dl-fill');
+const updateBtnYes = document.getElementById('update-btn-yes');
+const updateBtnNo = document.getElementById('update-btn-no');
+
+function closeUpdateModal() {
+  updateBackdrop.style.display = 'none';
+}
+
+function openUpdateModal(res) {
+  updateModalProgress.style.display = 'none';
+  updateDlPct.textContent = '0%';
+  updateDlFill.style.width = '0%';
+  updateBtnYes.disabled = false;
+  updateBtnNo.disabled = false;
+
+  if (res.updateAvailable) {
+    updateModalIcon.innerHTML = '&#8635;';
+    updateModalTitle.textContent = 'Neues Update verfuegbar!';
+    updateModalVersions.textContent = `Aktuell: v${res.version}  \u2192  Neu: v${res.remoteVersion}`;
+    updateModalDesc.textContent =
+      'Moechtest du die neue Version von GameForge Companion jetzt herunterladen und direkt starten?';
+    if (res.releaseNotes) {
+      updateModalNotes.textContent = res.releaseNotes;
+      updateModalNotes.style.display = 'block';
+    } else {
+      updateModalNotes.style.display = 'none';
+    }
+    updateBtnYes.style.display = 'inline-block';
+    updateBtnNo.textContent = 'Nein, spaeter';
+    updateBackdrop.style.display = 'grid';
+    updateBtnYes.focus();
+    announceForScreenReader(
+      `Neues Update Version ${res.remoteVersion} verfuegbar. Moechtest du jetzt updaten? Druecke Ja oder Nein.`,
+      true
+    );
+  } else {
+    updateModalIcon.innerHTML = '&#10003;';
+    updateModalTitle.textContent = 'Deine App ist aktuell!';
+    updateModalVersions.textContent = `Installierte Version: v${res.version}`;
+    updateModalDesc.textContent = 'Du nutzt bereits die neueste verfuegbare Version von GameForge Companion.';
+    updateModalNotes.style.display = 'none';
+    updateBtnYes.style.display = 'none';
+    updateBtnNo.textContent = 'OK, schliessen';
+    updateBackdrop.style.display = 'grid';
+    updateBtnNo.focus();
+    announceForScreenReader(`Deine App ist aktuell. Version ${res.version}.`, true);
+  }
+}
+
+window.api.updater.onDownloadProgress(({ percent, receivedMB, totalMB }) => {
+  updateModalProgress.style.display = 'flex';
+  updateDlPct.textContent = `${percent}%`;
+  updateDlFill.style.width = `${percent}%`;
+  updateDlLabel.textContent = `Lade neue .exe herunter (${receivedMB} / ${totalMB} MB)...`;
+});
+
+async function runUpdateDownload() {
+  updateBtnYes.disabled = true;
+  updateBtnNo.disabled = true;
+  btnApplyUpdate.disabled = true;
+  updateModalProgress.style.display = 'flex';
+  updateDlLabel.textContent = 'Starte Download der neuen .exe...';
+  updaterStatus.textContent = 'Lade neue .exe herunter...';
+  announceForScreenReader('Update wird heruntergeladen. Bitte warten.', true);
+
+  try {
+    const res = await window.api.updater.apply();
+    updateDlPct.textContent = '100%';
+    updateDlFill.style.width = '100%';
+    updateDlLabel.textContent = `Version v${res.version} geladen – starte neu...`;
+    showToast(`Version v${res.version} geladen & gestartet!`, 'success');
+    setTimeout(() => window.api.updater.relaunch(), 900);
+  } catch (err) {
+    updateBtnYes.disabled = false;
+    updateBtnNo.disabled = false;
+    btnApplyUpdate.disabled = false;
+    updaterStatus.textContent = 'Update fehlgeschlagen';
+    updateDlLabel.textContent = `Fehler: ${err.message || 'Download fehlgeschlagen'}`;
+    showToast(err.message || 'Update konnte nicht heruntergeladen werden.', 'error');
+  }
+}
+
+updateBtnYes.addEventListener('click', runUpdateDownload);
+updateBtnNo.addEventListener('click', () => {
+  closeUpdateModal();
+  announceForScreenReader('Update abgelehnt. Du kannst spaeter jederzeit updaten.', true);
+});
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && updateBackdrop.style.display !== 'none' && !updateBtnNo.disabled) {
+    closeUpdateModal();
+  }
+});
 
 async function loadUpdaterInfo() {
   try {
@@ -753,7 +928,7 @@ btnCheckUpdate.addEventListener('click', async () => {
     const res = await window.api.updater.check();
     updaterStatus.textContent = res.message;
     btnApplyUpdate.style.display = res.updateAvailable ? 'block' : 'none';
-    showToast(res.message, res.updateAvailable ? 'success' : 'info');
+    openUpdateModal(res);
   } catch (err) {
     updaterStatus.textContent = 'Update-Check fehlgeschlagen';
     showToast(err.message || 'Update-Pruefung fehlgeschlagen.', 'error');
@@ -762,29 +937,20 @@ btnCheckUpdate.addEventListener('click', async () => {
   }
 });
 
-btnApplyUpdate.addEventListener('click', async () => {
-  btnApplyUpdate.disabled = true;
-  updaterStatus.textContent = 'Lade neue .exe herunter...';
-  try {
-    const res = await window.api.updater.apply();
-    showToast(`Version v${res.version} geladen & gestartet!`, 'success');
-    setTimeout(() => window.api.updater.relaunch(), 900);
-  } catch (err) {
-    btnApplyUpdate.disabled = false;
-    updaterStatus.textContent = 'Update fehlgeschlagen';
-    showToast(err.message || 'Update konnte nicht heruntergeladen werden.', 'error');
-  }
+btnApplyUpdate.addEventListener('click', () => {
+  window.api.updater.check().then((res) => openUpdateModal(res)).catch(() => runUpdateDownload());
 });
 
 // ==================== INIT ====================
 async function refreshAll() {
   await refreshDetection();
   await Promise.all([loadSatisfactory(), loadFactorio(), loadRimworld(), loadUpdaterInfo()]);
+  // Automatic startup update check -> prompts Ja / Nein modal if newer version exists!
   window.api.updater.check().then((res) => {
     if (res && res.updateAvailable) {
       updaterStatus.textContent = res.message;
       btnApplyUpdate.style.display = 'block';
-      showToast(res.message, 'success');
+      openUpdateModal(res);
     }
   }).catch(() => {});
 }

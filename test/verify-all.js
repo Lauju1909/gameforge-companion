@@ -118,7 +118,7 @@ async function run() {
   console.log('\n=== 6. Standalone HTTPS App Updater (No Git) ===');
   const upd = await updater.checkForUpdates();
   assert.strictEqual(upd.configured, true);
-  assert.strictEqual(upd.version, '2.0.0');
+  assert.strictEqual(upd.version, updater.getLocalVersion());
   assert.ok(upd.remoteVersion, 'Should fetch remote release version via HTTPS');
   console.log(`PASS: Standalone HTTPS updater works (local v${upd.version}, remote v${upd.remoteVersion}).`);
 

@@ -10,10 +10,10 @@
   <!-- Custom Titlebar -->
   <header class="titlebar">
     <div class="titlebar-brand">
-      <div class="brand-logo">GF</div>
+      <div class="brand-logo" aria-hidden="true">GF</div>
       <div class="brand-text">
         <span class="brand-name">GameForge</span>
-        <span class="brand-tag">COMPANION v2.0</span>
+        <span class="brand-tag">COMPANION v2.1</span>
       </div>
     </div>
 
@@ -21,16 +21,22 @@
       <span class="shortcut-pill" title="Fenster jederzeit ein-/ausblenden">Overlay: Strg + Shift + O</span>
     </div>
 
-    <div class="titlebar-actions">
-      <button id="btn-hotkeys" class="tb-btn tb-pin pinned" title="Globale Hotkeys (Alt+F1 bis Alt+F8) ein-/ausschalten">
-        <span class="pin-dot"></span> Hotkeys
+    <div class="titlebar-actions" role="toolbar" aria-label="Fenster und Barrierefreiheit">
+      <button id="btn-a11y-contrast" class="tb-btn tb-pin" aria-pressed="false" aria-label="Hoher Kontrast und grosse Schrift umschalten" title="Hoher Kontrast &amp; groessere Schrift (fuer besseres Sehen)">
+        A+ Kontrast
       </button>
-      <button id="btn-pin" class="tb-btn tb-pin" title="Immer im Vordergrund (Overlay-Modus)">
-        <span class="pin-dot"></span> Pin
+      <button id="btn-a11y-speech" class="tb-btn tb-pin" aria-pressed="false" aria-label="Sprachausgabe fuer Blinde umschalten" title="Vorlesen (deutsche Sprachausgabe fuer Schalter &amp; Meldungen)">
+        &#128266; Vorlesen
       </button>
-      <button id="btn-min" class="tb-btn" title="Minimieren">&#8211;</button>
-      <button id="btn-max" class="tb-btn" title="Maximieren">&#9633;</button>
-      <button id="btn-close" class="tb-btn tb-close" title="Schliessen">&#10005;</button>
+      <button id="btn-hotkeys" class="tb-btn tb-pin pinned" aria-pressed="true" aria-label="Globale Hotkeys umschalten" title="Globale Hotkeys (Alt+F1 bis Alt+F8) ein-/ausschalten">
+        <span class="pin-dot" aria-hidden="true"></span> Hotkeys
+      </button>
+      <button id="btn-pin" class="tb-btn tb-pin" aria-pressed="false" aria-label="Immer im Vordergrund umschalten" title="Immer im Vordergrund (Overlay-Modus)">
+        <span class="pin-dot" aria-hidden="true"></span> Pin
+      </button>
+      <button id="btn-min" class="tb-btn" aria-label="Fenster minimieren" title="Minimieren">&#8211;</button>
+      <button id="btn-max" class="tb-btn" aria-label="Fenster maximieren" title="Maximieren">&#9633;</button>
+      <button id="btn-close" class="tb-btn tb-close" aria-label="App schliessen" title="Schliessen">&#10005;</button>
     </div>
   </header>
 
@@ -570,8 +576,42 @@
     </main>
   </div>
 
+  <!-- Screenreader Live Announcer -->
+  <div id="sr-announcer" class="sr-only" aria-live="assertive" aria-atomic="true"></div>
+
+  <!-- Accessible Ja / Nein Update Dialog -->
+  <div id="update-modal-backdrop" class="modal-backdrop" style="display:none;" role="presentation">
+    <div id="update-modal" class="modal-card" role="alertdialog" aria-modal="true" aria-labelledby="update-modal-title" aria-describedby="update-modal-desc">
+      <div class="modal-header">
+        <div class="modal-icon" id="update-modal-icon" aria-hidden="true">&#8635;</div>
+        <div>
+          <h2 id="update-modal-title">Neues Update verfuegbar</h2>
+          <div class="modal-versions" id="update-modal-versions"></div>
+        </div>
+      </div>
+
+      <p id="update-modal-desc" class="modal-desc"></p>
+      <div id="update-modal-notes" class="modal-notes" style="display:none;"></div>
+
+      <div id="update-modal-progress" class="modal-progress" style="display:none;" aria-live="polite">
+        <div class="progress-header">
+          <span id="update-dl-label">Lade neue Version herunter...</span>
+          <strong id="update-dl-pct">0%</strong>
+        </div>
+        <div class="progress-track">
+          <div class="progress-fill" id="update-dl-fill" style="width: 0%;"></div>
+        </div>
+      </div>
+
+      <div class="modal-actions" id="update-modal-actions">
+        <button id="update-btn-yes" class="btn btn-primary btn-lg">Ja, jetzt updaten</button>
+        <button id="update-btn-no" class="btn btn-secondary btn-lg">Nein, spaeter</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Toast Container -->
-  <div id="toast-container" class="toast-container"></div>
+  <div id="toast-container" class="toast-container" role="status" aria-live="polite"></div>
 
   <script src="app.js"></script>
 </body>
