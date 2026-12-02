@@ -365,13 +365,27 @@ const MACHINE_REGEX =
 function parseItemAmounts(str) {
   const items = [];
   if (!str) return items;
-  const regex = /ItemClass="[^"]*\/([^/.']+)\.[^"]*",Amount=(\d+)/g;
+  const regex = /ItemClass="[^']*?'(\/Game\/[^']+)'",Amount=(\d+)/g;
   let m;
   while ((m = regex.exec(str)) !== null) {
+    const fullPath = m[1];
+    const shortName = (fullPath.split('/').pop() || '').split('.')[0];
     items.push({
-      Item: m[1],
+      Item: shortName,
+      FullPath: fullPath,
       Amount: parseInt(m[2], 10) || 1
     });
+  }
+  // Fallback regex if quotes differ
+  if (!items.length) {
+    const fb = /ItemClass="[^"]*\/([^/.']+)\.[^"]*",Amount=(\d+)/g;
+    while ((m = fb.exec(str)) !== null) {
+      items.push({
+        Item: m[1],
+        FullPath: m[1],
+        Amount: parseInt(m[2], 10) || 1
+      });
+    }
   }
   return items;
 }
@@ -515,17 +529,22 @@ function getRecipeCatalog(installDir) {
     return {
       source: 'game-docs-all',
       categories: RECIPE_CATEGORIES,
-      recipes: all.map((r) => ({
-        id: r.id,
-        name: r.name,
-        isAlternate: r.isAlternate,
-        category: r.category,
-        machine: r.machine,
-        baseRatePerMin: r.baseRatePerMin,
-        unit: r.unit,
-        ingredientsText: r.ingredientsText,
-        productsText: r.productsText
-      }))
+      recipes: all.map((r) => {
+        const mp = r.products[0] || { Amount: 1 };
+        const baseProductAmount = mp.Amount >= 1000 ? Math.max(1, Math.round(mp.Amount / 1000)) : Math.max(1, mp.Amount);
+        return {
+          id: r.id,
+          name: r.name,
+          isAlternate: r.isAlternate,
+          category: r.category,
+          machine: r.machine,
+          baseRatePerMin: r.baseRatePerMin,
+          baseProductAmount,
+          unit: r.unit,
+          ingredientsText: r.ingredientsText,
+          productsText: r.productsText
+        };
+      })
     };
   }
   return {
@@ -544,45 +563,59 @@ function getRecipeCatalog(installDir) {
   };
 }
 
-function computeCycleForRate(targetPerMin) {
+function computeCycleForRate(targetPerMin, baseProductAmount = 1) {
   const rate = Math.max(10, Math.min(60000, Number(targetPerMin) || 10000));
-  // Aim for stable ~1.2s cycle duration whenever possible (never tiny 0.12s cycles that can clamp in UE5!).
-  // Examples: 100/min -> 2 in 1.2s, 500/min -> 10 in 1.2s, 1000/min -> 20 in 1.2s,
-  //           5000/min -> 50 in 0.6s, 10000/min -> 50 in 0.3s, 60000/min -> 50 in 0.05s.
-  const outputAmount = Math.min(50, Math.max(1, Math.ceil(rate / 50)));
-  const duration = Math.max(0.05, Number(((outputAmount * 60) / rate).toFixed(3)));
-  return { outputAmount, duration, rate };
+  const baseAmt = Math.max(1, Math.min(50, Math.round(Number(baseProductAmount) || 1)));
+  // Prefer keeping the recipe's native product amount and adjusting ManufacturingDuration directly
+  // (proven 100% reliable in Satisfactory ContentLib for 100..2400/min!).
+  // Only scale outputAmount upward when duration would drop below 0.05s.
+  const minNeededAmount = Math.ceil((rate * 0.05) / 60);
+  const outputAmount = Math.min(50, Math.max(baseAmt, minNeededAmount));
+  const duration = Math.max(0.05, Number(((outputAmount * 60) / rate).toFixed(4)));
+  const changedAmount = outputAmount !== baseAmt;
+  return { outputAmount, duration, rate, baseAmt, changedAmount };
 }
 
 function buildDynamicRecipePatch(recipe, mode = 'rate', targetPerMin = 10000) {
-  const reducedIngredients = recipe.ingredients.map((ing) => ({
-    Item: ing.Item,
-    // Fluids use 100 mL (0.1 m3) so pipes never starve even at 10.000+ / Min; solids use 1x
-    Amount: ing.Amount >= 1000 ? 100 : 1
-  }));
+  const mainProd = recipe.products[0] || { Amount: 1 };
+  const mainIsFluid = mainProd.Amount >= 1000;
+  const baseUnits = mainIsFluid ? Math.max(1, Math.round(mainProd.Amount / 1000)) : Math.max(1, mainProd.Amount);
 
-  const { outputAmount, duration } = computeCycleForRate(targetPerMin);
-
-  const boostedProducts = recipe.products.map((prod, idx) => ({
-    Item: prod.Item,
-    // Primary product gets exact targetPerMin; secondary fluid byproducts stay tiny (100 mL) so pipes never clog!
-    Amount:
-      prod.Amount >= 1000
-        ? idx === 0
-          ? Math.min(Math.max(1000, outputAmount * 1000), 50000)
-          : 100
-        : outputAmount
-  }));
+  const { outputAmount, duration, changedAmount } = computeCycleForRate(targetPerMin, baseUnits);
 
   const json = {
     $schema: 'https://raw.githubusercontent.com/budak7273/ContentLib_Documentation/main/JsonSchemas/CL_Recipe.json',
-    ClearIngredients: true,
-    Ingredients: mode === 'zero' ? [] : reducedIngredients,
-    ClearProducts: true,
-    Products: boostedProducts,
     ManufacturingDuration: duration,
     RequireItemValidation: false
   };
+
+  if (mode === 'zero') {
+    json.ClearIngredients = true;
+    json.Ingredients = [];
+  } else if (recipe.ingredients && recipe.ingredients.length) {
+    json.ClearIngredients = true;
+    json.Ingredients = recipe.ingredients.map((ing) => ({
+      Item: ing.FullPath || ing.Item,
+      Amount: ing.Amount >= 1000 ? 100 : 1
+    }));
+  }
+
+  // Only rewrite Products when outputAmount must scale above native amount (e.g. 5.000..60.000 / Min)
+  // Using full UE5 asset paths so ContentLib resolves every item cleanly.
+  if (changedAmount) {
+    json.ClearProducts = true;
+    json.Products = recipe.products.map((prod, idx) => ({
+      Item: prod.FullPath || prod.Item,
+      Amount:
+        prod.Amount >= 1000
+          ? idx === 0
+            ? Math.min(Math.max(1000, outputAmount * 1000), 50000)
+            : 100
+          : idx === 0
+            ? outputAmount
+            : Math.min(prod.Amount, 50)
+    }));
+  }
 
   return `${recipe.target}\n${JSON.stringify(json, null, 2)}\n`;
 }

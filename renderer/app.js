@@ -366,9 +366,11 @@ function formatRate(val) {
   return `${Math.round(Number(val) || 0).toLocaleString('de-DE')} / Min`;
 }
 
-function computeCyclePreview(targetPerMin) {
+function computeCyclePreview(targetPerMin, baseProductAmount = 1) {
   const rate = Math.max(10, Math.min(60000, Number(targetPerMin) || 10000));
-  const outputAmount = Math.min(50, Math.max(1, Math.ceil(rate / 50)));
+  const baseAmt = Math.max(1, Math.min(50, Math.round(Number(baseProductAmount) || 1)));
+  const minNeededAmount = Math.ceil((rate * 0.05) / 60);
+  const outputAmount = Math.min(50, Math.max(baseAmt, minNeededAmount));
   const duration = Math.max(0.05, Number(((outputAmount * 60) / rate).toFixed(3)));
   return { outputAmount, duration, rate };
 }
@@ -605,7 +607,7 @@ function renderRecipeAccordion() {
         const isCustom = typeof ov.enabled === 'boolean' || customRate !== '';
         const effectiveRate = customRate || globalRate;
 
-        const cycle = computeCyclePreview(effectiveRate);
+        const cycle = computeCyclePreview(effectiveRate, r.baseProductAmount || 1);
         const durStr = String(cycle.duration).replace('.', ',');
         const activeText = isOn
           ? `${formatRate(effectiveRate)} (${cycle.outputAmount} Stueck alle ${durStr} s)`

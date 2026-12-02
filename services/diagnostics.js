@@ -58,7 +58,7 @@ function readContentLibLines(filePath, maxLines = 250) {
     const matches = raw
       .split(/\r?\n/)
       .filter((line) => /ContentLib|GameForge|RecipePatch|SchematicPatch|LogSML|EasyCheat|UtilityMod|Error:|Warning:/i.test(line))
-      .filter((line) => !/LogEOSSDK|LogHttp|LogSynthBenchmark/i.test(line));
+      .filter((line) => !/LogEOSSDK|LogHttp|LogSynthBenchmark|Loading Assets of Mod:/i.test(line));
     if (!matches.length) return null;
     return sanitizeText(matches.slice(0, maxLines).join('\n').trim());
   } catch {
