@@ -209,6 +209,54 @@ Write-Output "OK"
   });
 }
 
+function updateAllExistingShortcuts(targetExe = getCurrentExePath()) {
+  return new Promise((resolve) => {
+    if (!targetExe || !path.basename(String(targetExe)).toLowerCase().startsWith('gameforge-companion')) {
+      return resolve({ updatedCount: 0, files: [] });
+    }
+
+    const safeTarget = String(targetExe).replace(/'/g, "''");
+    const safeWorkDir = path.dirname(String(targetExe)).replace(/'/g, "''");
+    const ps = `
+$ws = New-Object -ComObject WScript.Shell
+$roots = @(
+  [Environment]::GetFolderPath('Desktop'),
+  (Join-Path $env:APPDATA 'Microsoft\\Windows\\Start Menu\\Programs')
+)
+$updated = @()
+foreach ($r in $roots) {
+  if (-not (Test-Path $r)) { continue }
+  Get-ChildItem -Path $r -Filter '*.lnk' -Recurse -ErrorAction SilentlyContinue | ForEach-Object {
+    try {
+      $s = $ws.CreateShortcut($_.FullName)
+      if ($s.TargetPath -and ($s.TargetPath -match 'GameForge-Companion.*\\.exe$')) {
+        if ($s.TargetPath -ne '${safeTarget}') {
+          $s.TargetPath = '${safeTarget}'
+          $s.WorkingDirectory = '${safeWorkDir}'
+          $s.Save()
+          $updated += $_.FullName
+        }
+      }
+    } catch {}
+  }
+}
+$updated -join '|'
+`;
+    execFile(
+      'powershell.exe',
+      ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', ps],
+      { windowsHide: true },
+      (_err, stdout) => {
+        const files = String(stdout || '')
+          .trim()
+          .split('|')
+          .filter(Boolean);
+        resolve({ updatedCount: files.length, files });
+      }
+    );
+  });
+}
+
 function scheduleOldExeDeletion(oldExePath, newExePath) {
   if (!oldExePath || !fs.existsSync(oldExePath)) return;
   if (path.resolve(oldExePath).toLowerCase() === path.resolve(newExePath).toLowerCase()) return;
@@ -240,8 +288,9 @@ async function applyUpdate(onProgress = () => {}) {
 
   await downloadBinary(cachedLatest.downloadUrl, targetFile, onProgress);
 
-  // If the user has a Desktop shortcut, automatically update it to point to the new .exe!
-  if (hasDesktopShortcut()) {
+  // Automatically update ALL existing Desktop & Start Menu shortcuts pointing to any old GameForge-Companion*.exe
+  const shortcutSync = await updateAllExistingShortcuts(targetFile);
+  if (hasDesktopShortcut() && shortcutSync.updatedCount === 0) {
     try {
       await createDesktopShortcut(targetFile);
     } catch {
@@ -276,5 +325,6 @@ module.exports = {
   checkForUpdates,
   applyUpdate,
   createDesktopShortcut,
-  hasDesktopShortcut
+  hasDesktopShortcut,
+  updateAllExistingShortcuts
 };

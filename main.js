@@ -173,6 +173,11 @@ app.whenReady().then(() => {
 
   registerTrainerHotkeys();
 
+  // Silently sync any user-created Desktop/Start Menu shortcuts to the currently running portable .exe
+  if (process.env.PORTABLE_EXECUTABLE_FILE) {
+    updater.updateAllExistingShortcuts(process.env.PORTABLE_EXECUTABLE_FILE).catch(() => {});
+  }
+
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
   });
@@ -209,6 +214,11 @@ ipcMain.handle('hotkeys:toggle', () => {
   hotkeysEnabled = !hotkeysEnabled;
   if (hotkeysEnabled) {
     registerTrainerHotkeys();
+
+  // Silently sync any user-created Desktop/Start Menu shortcuts to the currently running portable .exe
+  if (process.env.PORTABLE_EXECUTABLE_FILE) {
+    updater.updateAllExistingShortcuts(process.env.PORTABLE_EXECUTABLE_FILE).catch(() => {});
+  }
   } else {
     unregisterTrainerHotkeys();
   }
