@@ -70,5 +70,9 @@ contextBridge.exposeInMainWorld('api', {
       ipcRenderer.on('updater:downloadProgress', handler);
       return () => ipcRenderer.removeListener('updater:downloadProgress', handler);
     }
+  },
+  diagnostics: {
+    listLogs: () => ipcRenderer.invoke('diagnostics:listLogs'),
+    createReport: (payload) => ipcRenderer.invoke('diagnostics:createReport', payload)
   }
 });

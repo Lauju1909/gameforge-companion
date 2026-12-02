@@ -1038,6 +1038,69 @@ btnApplyUpdate.addEventListener('click', () => {
   window.api.updater.check().then((res) => openUpdateModal(res)).catch(() => runUpdateDownload());
 });
 
+// ==================== BUG REPORT MODAL ====================
+const bugBackdrop = document.getElementById('bug-modal-backdrop');
+const bugLogsSummary = document.getElementById('bug-logs-summary');
+const bugTitleInput = document.getElementById('bug-title');
+const bugDescInput = document.getElementById('bug-desc');
+const bugGameSelect = document.getElementById('bug-game');
+const bugIncludeLogs = document.getElementById('bug-include-logs');
+
+function closeBugModal() {
+  bugBackdrop.style.display = 'none';
+}
+
+document.getElementById('btn-bug-report').addEventListener('click', async () => {
+  bugBackdrop.style.display = 'grid';
+  bugTitleInput.focus();
+  announceForScreenReader('Fehler melden Dialog geoeffnet. Bitte beschreibe das Problem.', true);
+  try {
+    const logs = await window.api.diagnostics.listLogs();
+    const found = logs.filter((l) => l.exists);
+    bugLogsSummary.textContent = found.length
+      ? `Gefunden (${found.length}): ${found.map((l) => `${l.label} (${l.sizeKB} KB)`).join(', ')}`
+      : 'Aktuell keine Spiel-Logdateien gefunden (App-Status wird trotzdem gesammelt).';
+  } catch {
+    bugLogsSummary.textContent = 'Spiel-Logs werden beim Senden automatisch gesammelt.';
+  }
+});
+
+async function submitBugReport(openGithub) {
+  const title = bugTitleInput.value.trim() || 'Fehlerbericht';
+  const description = bugDescInput.value.trim();
+  if (!description) {
+    showToast('Bitte beschreibe kurz, was passiert ist.', 'error');
+    bugDescInput.focus();
+    return;
+  }
+
+  try {
+    const res = await window.api.diagnostics.createReport({
+      title,
+      game: bugGameSelect.value,
+      description,
+      includeLogs: bugIncludeLogs.checked,
+      openGithub,
+      openFolder: !openGithub
+    });
+    closeBugModal();
+    bugTitleInput.value = '';
+    bugDescInput.value = '';
+    showToast(
+      openGithub
+        ? `Bericht gespeichert (${res.collectedLogs.length} Logs) & in Zwischenablage kopiert – GitHub Issue geoeffnet!`
+        : `Fehlerbericht gespeichert (${res.collectedLogs.length} Logs) & Ordner geoeffnet!`,
+      'success'
+    );
+  } catch (err) {
+    showToast(err.message || 'Fehlerbericht konnte nicht erstellt werden.', 'error');
+  }
+}
+
+document.getElementById('bug-btn-send-gh').addEventListener('click', () => submitBugReport(true));
+document.getElementById('bug-btn-save-only').addEventListener('click', () => submitBugReport(false));
+document.getElementById('bug-btn-cancel').addEventListener('click', closeBugModal);
+
 // ==================== INIT ====================
 async function refreshAll() {
   await refreshDetection();

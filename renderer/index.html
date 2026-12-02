@@ -22,6 +22,9 @@
     </div>
 
     <div class="titlebar-actions" role="toolbar" aria-label="Fenster und Barrierefreiheit">
+      <button id="btn-bug-report" class="tb-btn tb-pin" aria-label="Fehler melden und Spiel-Logs senden" title="Fehler melden (sammelt Spiel-Logs &amp; deine Beschreibung)">
+        &#128030; Fehler melden
+      </button>
       <button id="btn-a11y-contrast" class="tb-btn tb-pin" aria-pressed="false" aria-label="Hoher Kontrast und grosse Schrift umschalten" title="Hoher Kontrast &amp; groessere Schrift (fuer besseres Sehen)">
         A+ Kontrast
       </button>
@@ -702,6 +705,53 @@
       <div class="modal-actions" id="update-modal-actions">
         <button id="update-btn-yes" class="btn btn-primary btn-lg">Ja, jetzt updaten</button>
         <button id="update-btn-no" class="btn btn-secondary btn-lg">Nein, spaeter</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Accessible Bug Report Modal -->
+  <div id="bug-modal-backdrop" class="modal-backdrop" style="display:none;" role="presentation">
+    <div id="bug-modal" class="modal-card" role="dialog" aria-modal="true" aria-labelledby="bug-modal-title">
+      <div class="modal-header">
+        <div class="modal-icon" aria-hidden="true">&#128030;</div>
+        <div>
+          <h2 id="bug-modal-title">Fehler melden</h2>
+          <div class="modal-versions">Funktioniert 24/7 ueber GitHub Issues &ndash; auch wenn dein PC aus ist!</div>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label for="bug-game">Betroffenes Spiel</label>
+        <select id="bug-game" class="select-input">
+          <option value="Satisfactory">Satisfactory</option>
+          <option value="Factorio">Factorio</option>
+          <option value="RimWorld">RimWorld</option>
+          <option value="App / Allgemein">App / Allgemein</option>
+        </select>
+      </div>
+
+      <div class="form-group">
+        <label for="bug-title">Kurzer Titel</label>
+        <input type="text" id="bug-title" class="select-input" placeholder="z. B. Maschine startet nicht oder Mod laedt nicht" />
+      </div>
+
+      <div class="form-group">
+        <label for="bug-desc">Was genau ist passiert?</label>
+        <textarea id="bug-desc" class="select-input" rows="4" placeholder="Beschreibe kurz, was du geklickt hast und was passiert ist..."></textarea>
+      </div>
+
+      <label class="trainer-row compact">
+        <div>
+          <div class="trainer-name">Spiel-Logdateien automatisch anhaengen (anonymisiert)</div>
+          <div class="trainer-desc" id="bug-logs-summary">Pruefe vorhandene Spiel-Logs...</div>
+        </div>
+        <input type="checkbox" class="toggle" id="bug-include-logs" checked />
+      </label>
+
+      <div class="modal-actions">
+        <button id="bug-btn-send-gh" class="btn btn-primary">Bericht erstellen &amp; auf GitHub melden</button>
+        <button id="bug-btn-save-only" class="btn btn-secondary">Nur als Datei speichern</button>
+        <button id="bug-btn-cancel" class="btn btn-ghost">Abbrechen</button>
       </div>
     </div>
   </div>

@@ -10,6 +10,7 @@ const satisfactory = require('./services/satisfactory');
 const satisfactoryMod = require('./services/satisfactory-mod');
 const ficsit = require('./services/ficsit');
 const updater = require('./services/updater');
+const diagnostics = require('./services/diagnostics');
 
 let mainWindow = null;
 let isPinned = false;
@@ -538,4 +539,53 @@ ipcMain.handle('updater:apply', async () => {
 });
 ipcMain.handle('updater:relaunch', () => {
   app.exit(0);
+});
+
+// Voluntary Bug Report & Game Logs Collector
+ipcMain.handle('diagnostics:listLogs', () => {
+  return diagnostics.listAvailableLogs();
+});
+
+ipcMain.handle('diagnostics:createReport', async (_event, payload) => {
+  const settings = loadSettings();
+  const detected = detector.detectAllGames(settings.customPaths || {});
+  const sfInstall = detected.satisfactory.install.installDir;
+  const ficsitStat = await ficsit.getStatus(app.getPath('userData'), sfInstall);
+  const ownModStat = satisfactoryMod.getInstalledStatus(sfInstall);
+
+  const report = diagnostics.createBugReport({
+    title: payload?.title,
+    game: payload?.game,
+    description: payload?.description,
+    includeLogs: payload?.includeLogs !== false,
+    appVersion: updater.getLocalVersion(),
+    diagnosticsSummary: {
+      satisfactory: {
+        found: detected.satisfactory.install.found,
+        activeProfile: ficsitStat.activeProfile,
+        vanillaMode: ficsitStat.vanillaMode,
+        ownModRecipes: ownModStat.activeCount,
+        freeHubActive: ownModStat.freeHubActive,
+        freeBuildingActive: ownModStat.freeBuildingActive
+      },
+      factorio: { found: detected.factorio.install.found },
+      rimworld: { dataExists: detected.rimworld.dataExists }
+    }
+  });
+
+  clipboard.writeText(report.fullReport);
+
+  if (payload?.openGithub) {
+    await shell.openExternal(report.githubIssueUrl);
+  }
+  if (payload?.openFolder) {
+    await shell.openPath(report.reportsDir);
+  }
+
+  return {
+    reportFile: report.reportFile,
+    reportsDir: report.reportsDir,
+    collectedLogs: report.collectedLogs,
+    githubIssueUrl: report.githubIssueUrl
+  };
 });
