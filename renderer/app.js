@@ -614,9 +614,7 @@ async function loadUpdaterInfo() {
   try {
     const info = await window.api.updater.info();
     versionPill.textContent = `v${info.version}`;
-    updaterStatus.textContent = info.configured
-      ? `GitHub verbunden (${info.localCommit || 'lokal'})`
-      : 'Noch kein GitHub-Repo verbunden';
+    updaterStatus.textContent = `Direkt-Updater bereit (v${info.version})`;
   } catch {
     updaterStatus.textContent = 'Updater bereit';
   }
@@ -624,15 +622,15 @@ async function loadUpdaterInfo() {
 
 btnCheckUpdate.addEventListener('click', async () => {
   btnCheckUpdate.disabled = true;
-  updaterStatus.textContent = 'Pruefe GitHub...';
+  updaterStatus.textContent = 'Suche nach neuer Version...';
   try {
     const res = await window.api.updater.check();
     updaterStatus.textContent = res.message;
     btnApplyUpdate.style.display = res.updateAvailable ? 'block' : 'none';
     showToast(res.message, res.updateAvailable ? 'success' : 'info');
   } catch (err) {
-    updaterStatus.textContent = 'Fehler beim Update-Check';
-    showToast(err.message || 'GitHub-Update-Pruefung fehlgeschlagen.', 'error');
+    updaterStatus.textContent = 'Update-Check fehlgeschlagen';
+    showToast(err.message || 'Update-Pruefung fehlgeschlagen.', 'error');
   } finally {
     btnCheckUpdate.disabled = false;
   }
@@ -640,15 +638,15 @@ btnCheckUpdate.addEventListener('click', async () => {
 
 btnApplyUpdate.addEventListener('click', async () => {
   btnApplyUpdate.disabled = true;
-  updaterStatus.textContent = 'Lade Update von GitHub...';
+  updaterStatus.textContent = 'Lade neue .exe herunter...';
   try {
     const res = await window.api.updater.apply();
-    showToast(`Auf v${res.version} (${res.commit}) aktualisiert! Starte neu...`, 'success');
-    setTimeout(() => window.api.updater.relaunch(), 1000);
+    showToast(`Version v${res.version} geladen & gestartet!`, 'success');
+    setTimeout(() => window.api.updater.relaunch(), 900);
   } catch (err) {
     btnApplyUpdate.disabled = false;
     updaterStatus.textContent = 'Update fehlgeschlagen';
-    showToast(err.message || 'Update konnte nicht installiert werden.', 'error');
+    showToast(err.message || 'Update konnte nicht heruntergeladen werden.', 'error');
   }
 });
 

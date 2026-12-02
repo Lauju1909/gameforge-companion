@@ -1,20 +1,13 @@
-const { execFile } = require('child_process');
-const path = require('path');
+const https = require('https');
 const fs = require('fs');
+const path = require('path');
+const os = require('os');
+const { spawn } = require('child_process');
 
 const APP_ROOT = path.resolve(__dirname, '..');
-
-function runGit(args) {
-  return new Promise((resolve, reject) => {
-    execFile('git', args, { cwd: APP_ROOT, windowsHide: true }, (err, stdout, stderr) => {
-      if (err) {
-        reject(new Error((stderr || stdout || err.message).trim()));
-        return;
-      }
-      resolve(stdout.trim());
-    });
-  });
-}
+const REPO_OWNER = 'Lauju1909';
+const REPO_NAME = 'gameforge-companion';
+const LATEST_RELEASE_API = `https://api.github.com/repos/${REPO_OWNER}/${REPO_NAME}/releases/latest`;
 
 function getLocalVersion() {
   try {
@@ -25,69 +18,160 @@ function getLocalVersion() {
   }
 }
 
+function parseSemver(v) {
+  return String(v || '0.0.0')
+    .replace(/^v/i, '')
+    .split('.')
+    .map((n) => parseInt(n, 10) || 0);
+}
+
+function isNewerVersion(remoteVer, localVer) {
+  const r = parseSemver(remoteVer);
+  const l = parseSemver(localVer);
+  for (let i = 0; i < 3; i++) {
+    if ((r[i] || 0) > (l[i] || 0)) return true;
+    if ((r[i] || 0) < (l[i] || 0)) return false;
+  }
+  return false;
+}
+
+function fetchJson(url, redirects = 0) {
+  return new Promise((resolve, reject) => {
+    if (redirects > 5) return reject(new Error('Zu viele Weiterleitungen.'));
+    https
+      .get(
+        url,
+        {
+          headers: {
+            'User-Agent': 'GameForge-Companion-Updater',
+            Accept: 'application/vnd.github+json'
+          }
+        },
+        (res) => {
+          if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) {
+            res.resume();
+            return resolve(fetchJson(res.headers.location, redirects + 1));
+          }
+          let body = '';
+          res.setEncoding('utf8');
+          res.on('data', (chunk) => (body += chunk));
+          res.on('end', () => {
+            if (res.statusCode !== 200) {
+              return reject(new Error(`Update-Server antwortete mit HTTP ${res.statusCode}.`));
+            }
+            try {
+              resolve(JSON.parse(body));
+            } catch (err) {
+              reject(err);
+            }
+          });
+        }
+      )
+      .on('error', reject);
+  });
+}
+
+function downloadBinary(url, destPath, redirects = 0) {
+  return new Promise((resolve, reject) => {
+    if (redirects > 5) return reject(new Error('Zu viele Weiterleitungen beim Download.'));
+    fs.mkdirSync(path.dirname(destPath), { recursive: true });
+
+    https
+      .get(url, { headers: { 'User-Agent': 'GameForge-Companion-Updater' } }, (res) => {
+        if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) {
+          res.resume();
+          return resolve(downloadBinary(res.headers.location, destPath, redirects + 1));
+        }
+        if (res.statusCode !== 200) {
+          res.resume();
+          return reject(new Error(`Download fehlgeschlagen (HTTP ${res.statusCode}).`));
+        }
+        const tmpPath = `${destPath}.part`;
+        const out = fs.createWriteStream(tmpPath);
+        res.pipe(out);
+        out.on('finish', () => {
+          out.close(() => {
+            if (fs.existsSync(destPath)) {
+              try { fs.unlinkSync(destPath); } catch {}
+            }
+            fs.renameSync(tmpPath, destPath);
+            resolve(destPath);
+          });
+        });
+        out.on('error', (err) => {
+          try { fs.unlinkSync(tmpPath); } catch {}
+          reject(err);
+        });
+      })
+      .on('error', reject);
+  });
+}
+
+let cachedLatest = null;
+
 async function getRepoInfo() {
   const version = getLocalVersion();
-  try {
-    const remoteUrl = await runGit(['remote', 'get-url', 'origin']);
-    const branch = await runGit(['rev-parse', '--abbrev-ref', 'HEAD']);
-    const localCommit = await runGit(['rev-parse', '--short', 'HEAD']);
-    return { configured: true, version, remoteUrl, branch, localCommit };
-  } catch {
-    return { configured: false, version, remoteUrl: null, branch: 'main', localCommit: null };
-  }
+  return {
+    configured: true,
+    mode: 'standalone-https',
+    version
+  };
 }
 
 async function checkForUpdates() {
-  const info = await getRepoInfo();
-  if (!info.configured) {
-    return {
-      ...info,
-      updateAvailable: false,
-      message: 'Kein GitHub-Remote konfiguriert.'
-    };
-  }
+  const localVersion = getLocalVersion();
+  const release = await fetchJson(LATEST_RELEASE_API);
+  const remoteVersion = String(release.tag_name || localVersion).replace(/^v/i, '');
+  const exeAsset = (release.assets || []).find((a) =>
+    String(a.name || '').toLowerCase().endsWith('.exe')
+  );
 
-  await runGit(['fetch', 'origin', info.branch]);
-  const behindStr = await runGit(['rev-list', '--count', `HEAD..origin/${info.branch}`]);
-  const behind = parseInt(behindStr, 10) || 0;
-  const remoteCommit = await runGit(['rev-parse', '--short', `origin/${info.branch}`]);
+  const updateAvailable = isNewerVersion(remoteVersion, localVersion) && Boolean(exeAsset);
 
-  let remoteVersion = info.version;
-  try {
-    const remotePkg = await runGit(['show', `origin/${info.branch}:package.json`]);
-    remoteVersion = JSON.parse(remotePkg).version || info.version;
-  } catch {
-    // keep local version
-  }
+  cachedLatest = {
+    remoteVersion,
+    releaseUrl: release.html_url,
+    assetName: exeAsset ? exeAsset.name : null,
+    downloadUrl: exeAsset ? exeAsset.browser_download_url : null
+  };
 
   return {
-    ...info,
-    remoteCommit,
+    configured: true,
+    version: localVersion,
     remoteVersion,
-    behind,
-    updateAvailable: behind > 0,
-    message:
-      behind > 0
-        ? `Update verfuegbar: ${behind} neue Aenderung(en) (v${remoteVersion}, ${remoteCommit}).`
-        : `App ist aktuell (v${info.version}, ${info.localCommit}).`
+    updateAvailable,
+    assetName: cachedLatest.assetName,
+    message: updateAvailable
+      ? `Update v${remoteVersion} verfuegbar!`
+      : `App ist aktuell (v${localVersion}).`
   };
 }
 
 async function applyUpdate() {
-  const info = await getRepoInfo();
-  if (!info.configured) {
-    throw new Error('Kein GitHub-Repository verbunden.');
+  if (!cachedLatest || !cachedLatest.downloadUrl) {
+    await checkForUpdates();
+  }
+  if (!cachedLatest || !cachedLatest.downloadUrl) {
+    throw new Error('Keine neue .exe-Datei zum Herunterladen gefunden.');
   }
 
-  const output = await runGit(['pull', '--ff-only', 'origin', info.branch]);
-  const newVersion = getLocalVersion();
-  const newCommit = await runGit(['rev-parse', '--short', 'HEAD']);
+  // Save directly next to the portable .exe if running packaged, otherwise into Downloads
+  const targetDir = process.env.PORTABLE_EXECUTABLE_DIR || path.join(os.homedir(), 'Downloads');
+  const targetFile = path.join(targetDir, cachedLatest.assetName || `GameForge-Companion-${cachedLatest.remoteVersion}.exe`);
+
+  await downloadBinary(cachedLatest.downloadUrl, targetFile);
+
+  const child = spawn(targetFile, [], {
+    cwd: targetDir,
+    detached: true,
+    stdio: 'ignore'
+  });
+  child.unref();
 
   return {
     updated: true,
-    output,
-    version: newVersion,
-    commit: newCommit
+    version: cachedLatest.remoteVersion,
+    downloadedTo: targetFile
   };
 }
 

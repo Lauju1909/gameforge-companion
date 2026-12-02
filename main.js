@@ -392,6 +392,5 @@ ipcMain.handle('updater:apply', async () => {
   return result;
 });
 ipcMain.handle('updater:relaunch', () => {
-  app.relaunch();
   app.exit(0);
 });
