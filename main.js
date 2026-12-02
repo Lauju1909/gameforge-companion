@@ -138,6 +138,7 @@ const DEFAULT_APP_SETTINGS = {
   satisfactory: {
     targetRatePerMin: 10000,
     mode: 'rate',
+    byproductMode: 'normal',
     autoSend: true,
     autoBackup: true,
     categories: {
@@ -339,6 +340,7 @@ ipcMain.handle('games:launch', async (_event, payload) => {
     const sfSettings = settings.satisfactory || {};
     const effectiveCategories = options.categories || sfSettings.categories;
     const effectiveMode = options.mode || sfSettings.mode || 'rate';
+    const effectiveByproductMode = options.byproductMode || sfSettings.byproductMode || 'normal';
     const effectiveRate = Math.max(10, Math.min(60000, Number(options.targetPerMin) || sfSettings.targetRatePerMin || 10000));
     const effectiveOverrides = options.recipeOverrides || sfSettings.recipeOverrides || {};
 
@@ -349,6 +351,7 @@ ipcMain.handle('games:launch', async (_event, payload) => {
         ...sfSettings,
         targetRatePerMin: effectiveRate,
         mode: effectiveMode,
+        byproductMode: effectiveByproductMode,
         categories: effectiveCategories,
         recipeOverrides: effectiveOverrides,
         autoSend: typeof options.autoSend === 'boolean' ? options.autoSend : sfSettings.autoSend,
@@ -379,7 +382,8 @@ ipcMain.handle('games:launch', async (_event, payload) => {
       effectiveCategories,
       effectiveMode,
       effectiveRate,
-      effectiveOverrides
+      effectiveOverrides,
+      effectiveByproductMode
     );
     if (modDeploy.deployed) {
       actions.push(
@@ -710,7 +714,8 @@ ipcMain.handle('satisfactory:toggleOwnMod', (_event, payload = {}) => {
     payload.categories || sfCfg.categories,
     payload.mode || sfCfg.mode || 'rate',
     Number(payload.targetPerMin) || sfCfg.targetRatePerMin || 10000,
-    payload.recipeOverrides || sfCfg.recipeOverrides || {}
+    payload.recipeOverrides || sfCfg.recipeOverrides || {},
+    payload.byproductMode || sfCfg.byproductMode || 'normal'
   );
   diagnostics.recordAction('satisfactory:toggleOwnMod', payload, { deployed: res.deployed, count: res.count, targetPerMin: res.targetPerMin });
   return res;

@@ -7,6 +7,7 @@ let appSettings = {
   satisfactory: {
     targetRatePerMin: 10000,
     mode: 'rate',
+    byproductMode: 'normal',
     autoSend: true,
     autoBackup: true,
     categories: {
@@ -234,11 +235,14 @@ document.querySelectorAll('[data-launch]').forEach((btn) => {
       }
       const modeEl = document.getElementById('sf-ownmod-mode');
       if (modeEl) appSettings.satisfactory.mode = modeEl.value || 'rate';
+      const bpEl = document.getElementById('sf-byproduct-mode');
+      if (bpEl) appSettings.satisfactory.byproductMode = bpEl.value || 'normal';
 
       options = {
         ...readSatisfactoryForm(),
         categories: readSatisfactoryCategories(),
         mode: appSettings.satisfactory.mode || 'rate',
+        byproductMode: appSettings.satisfactory.byproductMode || 'normal',
         targetPerMin: appSettings.satisfactory.targetRatePerMin || 10000,
         recipeOverrides: appSettings.satisfactory.recipeOverrides || {},
         freeHubUnlocks: Boolean(document.getElementById('sf-freeHubUnlocks')?.checked),
@@ -391,6 +395,9 @@ function applySatisfactorySettingsToUI() {
   const modeSel = document.getElementById('sf-ownmod-mode');
   if (modeSel) modeSel.value = sf.mode || 'rate';
 
+  const bpSel = document.getElementById('sf-byproduct-mode');
+  if (bpSel) bpSel.value = sf.byproductMode || 'normal';
+
   const autoSendEl = document.getElementById('sf-autoSend');
   if (autoSendEl) autoSendEl.checked = sf.autoSend !== false;
 
@@ -428,6 +435,7 @@ function persistSatisfactorySettings(syncToGameIfActive = true) {
             enabled: true,
             categories: sf.categories,
             mode: sf.mode,
+            byproductMode: sf.byproductMode || 'normal',
             targetPerMin: sf.targetRatePerMin,
             recipeOverrides: sf.recipeOverrides
           });
@@ -1033,6 +1041,11 @@ document.getElementById('sf-ownmod-mode').addEventListener('change', (e) => {
   persistSatisfactorySettings(true);
 });
 
+document.getElementById('sf-byproduct-mode').addEventListener('change', (e) => {
+  appSettings.satisfactory.byproductMode = e.target.value || 'normal';
+  persistSatisfactorySettings(true);
+});
+
 document.getElementById('sf-autoSend').addEventListener('change', (e) => {
   appSettings.satisfactory.autoSend = e.target.checked;
   persistSatisfactorySettings(false);
@@ -1132,12 +1145,14 @@ document.getElementById('sf-apply-ownmod').addEventListener('click', async () =>
       sf.targetRatePerMin = Math.max(10, Math.min(60000, Math.round(Number(rateInput.value) || 10000)));
     }
     sf.mode = document.getElementById('sf-ownmod-mode')?.value || 'rate';
+    sf.byproductMode = document.getElementById('sf-byproduct-mode')?.value || 'normal';
     await window.api.settings.save({ satisfactory: sf });
 
     const res = await window.api.satisfactory.toggleOwnMod({
       enabled: true,
       categories: sf.categories,
       mode: sf.mode,
+      byproductMode: sf.byproductMode,
       targetPerMin: sf.targetRatePerMin,
       recipeOverrides: sf.recipeOverrides
     });

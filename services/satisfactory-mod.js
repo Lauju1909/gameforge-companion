@@ -577,7 +577,7 @@ function computeCycleForRate(targetPerMin, baseProductAmount = 1) {
   return { outputAmount, duration, rate, baseAmt, changedAmount };
 }
 
-function buildDynamicRecipePatch(recipe, mode = 'rate', targetPerMin = 10000) {
+function buildDynamicRecipePatch(recipe, mode = 'rate', targetPerMin = 10000, byproductMode = 'normal') {
   const mainProd = recipe.products[0] || { Amount: 1 };
   const mainIsFluid = mainProd.Amount >= 1000;
   const baseUnits = mainIsFluid ? Math.max(1, Math.round(mainProd.Amount / 1000)) : Math.max(1, mainProd.Amount);
@@ -601,21 +601,36 @@ function buildDynamicRecipePatch(recipe, mode = 'rate', targetPerMin = 10000) {
     }));
   }
 
-  // Only rewrite Products when outputAmount must scale above native amount (e.g. 5.000..60.000 / Min)
-  // Using full UE5 asset paths so ContentLib resolves every item cleanly.
-  if (changedAmount) {
+  const hasByproduct = recipe.products.length > 1;
+  const modifyByproduct = hasByproduct && (byproductMode === 'low' || byproductMode === 'none');
+
+  // Rewrite Products when outputAmount scales above native amount OR when user chose low/no byproducts
+  if (changedAmount || modifyByproduct) {
     json.ClearProducts = true;
-    json.Products = recipe.products.map((prod, idx) => ({
-      Item: prod.FullPath || prod.Item,
-      Amount:
-        prod.Amount >= 1000
-          ? idx === 0
-            ? Math.min(Math.max(1000, outputAmount * 1000), 50000)
-            : 100
-          : idx === 0
-            ? outputAmount
-            : Math.min(prod.Amount, 50)
-    }));
+    const primaryEntry = {
+      Item: mainProd.FullPath || mainProd.Item,
+      Amount: mainIsFluid
+        ? Math.min(Math.max(1000, outputAmount * 1000), 50000)
+        : outputAmount
+    };
+
+    if (byproductMode === 'none' && hasByproduct) {
+      json.Products = [primaryEntry];
+    } else {
+      json.Products = recipe.products.map((prod, idx) => {
+        if (idx === 0) return primaryEntry;
+        if (byproductMode === 'low') {
+          return {
+            Item: prod.FullPath || prod.Item,
+            Amount: prod.Amount >= 1000 ? 100 : 1
+          };
+        }
+        return {
+          Item: prod.FullPath || prod.Item,
+          Amount: prod.Amount >= 1000 ? Math.min(prod.Amount, 50000) : Math.min(prod.Amount, 50)
+        };
+      });
+    }
   }
 
   return `${recipe.target}\n${JSON.stringify(json, null, 2)}\n`;
@@ -627,7 +642,8 @@ function deployToGame(
   categories = DEFAULT_CATEGORIES,
   mode = 'rate',
   targetPerMin = 10000,
-  recipeOverrides = {}
+  recipeOverrides = {},
+  byproductMode = 'normal'
 ) {
   const targetDir = getTargetPatchDir(installDir);
   if (!targetDir) {
@@ -645,7 +661,7 @@ function deployToGame(
   const overrides = recipeOverrides && typeof recipeOverrides === 'object' ? recipeOverrides : {};
   const globalRate = Math.max(10, Math.min(60000, Number(targetPerMin) || 10000));
 
-  // Prefer reading ALL 290+ real machine recipes directly from Satisfactory's own Docs\en-US.json!
+  // Prefer reading ALL 291 real machine recipes directly from Satisfactory's own Docs\de.json!
   const allGameRecipes = loadAllRecipesFromGameDocs(installDir);
   if (allGameRecipes) {
     let written = 0;
@@ -661,7 +677,11 @@ function deployToGame(
         : globalRate;
       if (hasCustomRate || (ov && typeof ov.enabled === 'boolean')) customCount += 1;
 
-      fs.writeFileSync(path.join(targetDir, r.file), buildDynamicRecipePatch(r, mode, effectiveRate), 'utf8');
+      fs.writeFileSync(
+        path.join(targetDir, r.file),
+        buildDynamicRecipePatch(r, mode, effectiveRate, byproductMode),
+        'utf8'
+      );
       written += 1;
     }
     writeInstalledMeta(targetDir, MOD_VERSION, written, {

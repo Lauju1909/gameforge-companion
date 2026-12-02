@@ -307,12 +307,23 @@
               </div>
             </div>
 
-            <div class="form-group">
-              <label for="sf-ownmod-mode">Material-Verbrauch der Maschinen</label>
-              <select id="sf-ownmod-mode" class="select-input">
-                <option value="rate" selected>Sparsam: Nur 1 Teil pro Herstellung (Empfohlen, alle Foerderbaender laufen stabil)</option>
-                <option value="zero">0 Material verbrauchen (Experimentell)</option>
-              </select>
+            <div class="trainer-grid-2">
+              <div class="form-group">
+                <label for="sf-ownmod-mode">Material-Verbrauch der Maschinen</label>
+                <select id="sf-ownmod-mode" class="select-input">
+                  <option value="rate" selected>Sparsam: Nur 1 Teil / 0,1 m&sup3; (Empfohlen)</option>
+                  <option value="zero">0 Material verbrauchen (Experimentell)</option>
+                </select>
+              </div>
+
+              <div class="form-group">
+                <label for="sf-byproduct-mode">Abfallprodukt / Nebenprodukt (z. B. Schweroelrueckstand, Polymerharz)</label>
+                <select id="sf-byproduct-mode" class="select-input">
+                  <option value="normal" selected>Normal (wie im Spiel)</option>
+                  <option value="low">Wenig Abfallprodukt (nur 1 Stueck / 0,1 m&sup3;)</option>
+                  <option value="none">Kein Abfallprodukt (Abfall komplett entfernen!)</option>
+                </select>
+              </div>
             </div>
 
             <div class="divider"></div>
