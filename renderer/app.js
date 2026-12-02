@@ -198,15 +198,21 @@ document.querySelectorAll('#panel-factorio input').forEach((inp) => {
   });
 });
 
-document.getElementById('fac-apply-btn').addEventListener('click', async () => {
+async function setupFactorioMod(btn) {
+  if (btn) btn.disabled = true;
   try {
     const status = await window.api.factorio.apply(readFactorioForm());
     renderFactorioStatus(status);
-    showToast('Factorio Companion-Mod erfolgreich installiert & aktiviert!', 'success');
+    showToast('Factorio-Mod vollstaendig eingerichtet & in mod-list.json aktiviert!', 'success');
   } catch (err) {
-    showToast(err.message || 'Fehler beim Installieren der Mod.', 'error');
+    showToast(err.message || 'Fehler beim Einrichten der Factorio-Mod.', 'error');
+  } finally {
+    if (btn) btn.disabled = false;
   }
-});
+}
+
+document.getElementById('fac-setup-all-mods').addEventListener('click', (e) => setupFactorioMod(e.currentTarget));
+document.getElementById('fac-apply-btn').addEventListener('click', (e) => setupFactorioMod(e.currentTarget));
 
 document.getElementById('fac-uninstall-btn').addEventListener('click', async () => {
   try {
@@ -368,15 +374,21 @@ document.getElementById('rw-open-saves').addEventListener('click', () => {
   if (p) window.api.games.openFolder(p);
 });
 
-document.getElementById('rw-install-mod-btn').addEventListener('click', async () => {
+async function setupRimworldMod(btn) {
+  if (btn) btn.disabled = true;
   try {
     await window.api.rimworld.installMod({ bigStacks: true, instantCraft: true });
     await loadRimworld();
-    showToast('Eigene RimWorld-Mod installiert & in ModsConfig.xml aktiviert!', 'success');
+    showToast('RimWorld-Mod vollstaendig eingerichtet & in ModsConfig.xml aktiviert!', 'success');
   } catch (err) {
-    showToast(err.message || 'RimWorld-Mod konnte nicht installiert werden.', 'error');
+    showToast(err.message || 'RimWorld-Mod konnte nicht eingerichtet werden.', 'error');
+  } finally {
+    if (btn) btn.disabled = false;
   }
-});
+}
+
+document.getElementById('rw-setup-all-mods').addEventListener('click', (e) => setupRimworldMod(e.currentTarget));
+document.getElementById('rw-install-mod-btn').addEventListener('click', (e) => setupRimworldMod(e.currentTarget));
 
 document.getElementById('rw-pick-mods').addEventListener('click', async () => {
   const updated = await window.api.games.pickFolder('rimworld', 'modsDir');
@@ -527,13 +539,14 @@ document.getElementById('sf-open-ficsit').addEventListener('click', () => {
   window.api.games.openUrl('https://ficsit.app/');
 });
 
-document.getElementById('sf-install-modpack').addEventListener('click', async (e) => {
-  const btn = e.currentTarget;
+async function setupAllSatisfactoryMods(btn) {
   btn.disabled = true;
   const origText = btn.textContent;
-  btn.textContent = 'Installiere ficsit-cli & Mods...';
-  showToast('Lade ficsit-cli & installiere SML + Pak Utility + EasyCheat + Item Dispenser...', 'info');
+  btn.textContent = 'Richte Satisfactory-Mods ein...';
+  showToast('Richte nur Satisfactory ein (SML + ContentLib + Pak Utility + EasyCheat + Item Dispenser + eigene Maschinen-Mod + Konsole)...', 'info');
   try {
+    await window.api.satisfactory.saveProfile(readSatisfactoryForm());
+    await window.api.satisfactory.enableConsole();
     const res = await window.api.satisfactory.installModPack([
       'ContentLib',
       'UtilityMod',
@@ -541,14 +554,17 @@ document.getElementById('sf-install-modpack').addEventListener('click', async (e
       'ItemDispenser'
     ]);
     await loadSatisfactory();
-    showToast(`Satisfactory Mod-Paket + eigene Maschinen-Mod installiert (${res.mods.join(', ')})!`, 'success');
+    showToast(`Alle Satisfactory-Mods komplett eingerichtet (${res.mods.join(', ')} + 17 Maschinen-Patches)!`, 'success');
   } catch (err) {
-    showToast(err.message || 'Mod-Paket konnte nicht installiert werden.', 'error');
+    showToast(err.message || 'Satisfactory-Mods konnten nicht eingerichtet werden.', 'error');
   } finally {
     btn.disabled = false;
     btn.textContent = origText;
   }
-});
+}
+
+document.getElementById('sf-setup-all-mods').addEventListener('click', (e) => setupAllSatisfactoryMods(e.currentTarget));
+document.getElementById('sf-install-modpack').addEventListener('click', (e) => setupAllSatisfactoryMods(e.currentTarget));
 
 document.getElementById('sf-apply-profile').addEventListener('click', async () => {
   try {

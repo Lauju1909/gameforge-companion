@@ -593,6 +593,17 @@ input[type="range"] {
   background: var(--accent-hover);
 }
 
+.btn-accent-soft {
+  background: rgba(16, 185, 129, 0.18);
+  color: #a7f3d0;
+  border: 1px solid rgba(16, 185, 129, 0.45);
+}
+
+.btn-accent-soft:hover {
+  background: rgba(16, 185, 129, 0.3);
+  color: #fff;
+}
+
 .btn-secondary {
   background: var(--bg-elevated);
   border: 1px solid var(--border-hover);
