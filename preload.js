@@ -31,6 +31,7 @@ contextBridge.exposeInMainWorld('api', {
   rimworld: {
     overview: () => ipcRenderer.invoke('rimworld:overview'),
     installMod: (options) => ipcRenderer.invoke('rimworld:installMod', options),
+    uninstallMod: () => ipcRenderer.invoke('rimworld:uninstallMod'),
     inspect: (savePath) => ipcRenderer.invoke('rimworld:inspect', savePath),
     boostResource: (payload) => ipcRenderer.invoke('rimworld:boostResource', payload),
     maxNeeds: (savePath) => ipcRenderer.invoke('rimworld:maxNeeds', savePath),
@@ -45,7 +46,10 @@ contextBridge.exposeInMainWorld('api', {
     copyCommand: (text) => ipcRenderer.invoke('satisfactory:copyCommand', text),
     sendCommand: (text) => ipcRenderer.invoke('satisfactory:sendCommand', text),
     ficsitStatus: () => ipcRenderer.invoke('satisfactory:ficsitStatus'),
-    installModPack: (modRefs) => ipcRenderer.invoke('satisfactory:installModPack', modRefs),
+    installModPack: (payload) => ipcRenderer.invoke('satisfactory:installModPack', payload),
+    toggleOwnMod: (payload) => ipcRenderer.invoke('satisfactory:toggleOwnMod', payload),
+    updateOwnMod: (categories) => ipcRenderer.invoke('satisfactory:updateOwnMod', categories),
+    setVanilla: (vanilla) => ipcRenderer.invoke('satisfactory:setVanilla', vanilla),
     onInstallProgress: (callback) => {
       const handler = (_event, payload) => callback(payload);
       ipcRenderer.on('satisfactory:installProgress', handler);

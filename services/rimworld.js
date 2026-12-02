@@ -242,6 +242,22 @@ ${ops.join('\n')}
   return getRimworldModStatus(modsDir, configDir);
 }
 
+function uninstallRimworldMod(modsDir, configDir) {
+  if (modsDir) {
+    const modDir = path.join(modsDir, RW_MOD_FOLDER);
+    if (fs.existsSync(modDir)) {
+      fs.rmSync(modDir, { recursive: true, force: true });
+    }
+  }
+  const modsConfigPath = configDir ? path.join(configDir, 'ModsConfig.xml') : null;
+  if (modsConfigPath && fs.existsSync(modsConfigPath)) {
+    let xml = fs.readFileSync(modsConfigPath, 'utf8');
+    xml = xml.replace(new RegExp(`\\s*<li>${RW_MOD_ID}</li>\\s*`, 'ig'), '\n');
+    fs.writeFileSync(modsConfigPath, xml, 'utf8');
+  }
+  return getRimworldModStatus(modsDir, configDir);
+}
+
 module.exports = {
   listSaves,
   getDevModeStatus,
@@ -251,5 +267,6 @@ module.exports = {
   boostResource,
   maxColonistNeeds,
   getRimworldModStatus,
-  installRimworldMod
+  installRimworldMod,
+  uninstallRimworldMod
 };

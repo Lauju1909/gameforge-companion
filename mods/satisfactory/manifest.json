@@ -1,0 +1,206 @@
+{
+  "modName": "GameForge Infinite Machines",
+  "version": "2.0.0",
+  "updatedAt": "2026-12-02T12:53:33.894Z",
+  "patchCount": 38,
+  "categories": {
+    "smelter": "Schmelzofen & Giesserei (Barren)",
+    "constructor": "Konstruktor (Basis-Teile)",
+    "assembler": "Manufaktor (Baugruppen)",
+    "manufacturer": "Fabrikator (High-Tech)",
+    "refinery": "Raffinerie (Kunststoff, Gummi, Alu)",
+    "spaceElevator": "Weltraumlift (Projekt-Teile)"
+  },
+  "files": [
+    {
+      "file": "GameForge_Patch_IronIngot.json",
+      "category": "smelter",
+      "product": "Desc_IronIngot"
+    },
+    {
+      "file": "GameForge_Patch_CopperIngot.json",
+      "category": "smelter",
+      "product": "Desc_CopperIngot"
+    },
+    {
+      "file": "GameForge_Patch_CateriumIngot.json",
+      "category": "smelter",
+      "product": "Desc_GoldIngot"
+    },
+    {
+      "file": "GameForge_Patch_SteelIngot.json",
+      "category": "smelter",
+      "product": "Desc_SteelIngot"
+    },
+    {
+      "file": "GameForge_Patch_AluminumIngot.json",
+      "category": "smelter",
+      "product": "Desc_AluminumIngot"
+    },
+    {
+      "file": "GameForge_Patch_IronPlate.json",
+      "category": "constructor",
+      "product": "Desc_IronPlate"
+    },
+    {
+      "file": "GameForge_Patch_IronRod.json",
+      "category": "constructor",
+      "product": "Desc_IronRod"
+    },
+    {
+      "file": "GameForge_Patch_Screw.json",
+      "category": "constructor",
+      "product": "Desc_IronScrew"
+    },
+    {
+      "file": "GameForge_Patch_Concrete.json",
+      "category": "constructor",
+      "product": "Desc_Cement"
+    },
+    {
+      "file": "GameForge_Patch_Wire.json",
+      "category": "constructor",
+      "product": "Desc_Wire"
+    },
+    {
+      "file": "GameForge_Patch_Cable.json",
+      "category": "constructor",
+      "product": "Desc_Cable"
+    },
+    {
+      "file": "GameForge_Patch_CopperSheet.json",
+      "category": "constructor",
+      "product": "Desc_CopperSheet"
+    },
+    {
+      "file": "GameForge_Patch_Quickwire.json",
+      "category": "constructor",
+      "product": "Desc_HighSpeedWire"
+    },
+    {
+      "file": "GameForge_Patch_SteelBeam.json",
+      "category": "constructor",
+      "product": "Desc_SteelPlate"
+    },
+    {
+      "file": "GameForge_Patch_SteelPipe.json",
+      "category": "constructor",
+      "product": "Desc_SteelPipe"
+    },
+    {
+      "file": "GameForge_Patch_QuartzCrystal.json",
+      "category": "constructor",
+      "product": "Desc_QuartzCrystal"
+    },
+    {
+      "file": "GameForge_Patch_Silica.json",
+      "category": "constructor",
+      "product": "Desc_Silica"
+    },
+    {
+      "file": "GameForge_Patch_AluminumCasing.json",
+      "category": "constructor",
+      "product": "Desc_AluminumCasing"
+    },
+    {
+      "file": "GameForge_Patch_ReinforcedIronPlate.json",
+      "category": "assembler",
+      "product": "Desc_IronPlateReinforced"
+    },
+    {
+      "file": "GameForge_Patch_Rotor.json",
+      "category": "assembler",
+      "product": "Desc_Rotor"
+    },
+    {
+      "file": "GameForge_Patch_ModularFrame.json",
+      "category": "assembler",
+      "product": "Desc_ModularFrame"
+    },
+    {
+      "file": "GameForge_Patch_EncasedIndustrialBeam.json",
+      "category": "assembler",
+      "product": "Desc_SteelPlateReinforced"
+    },
+    {
+      "file": "GameForge_Patch_Stator.json",
+      "category": "assembler",
+      "product": "Desc_Stator"
+    },
+    {
+      "file": "GameForge_Patch_Motor.json",
+      "category": "assembler",
+      "product": "Desc_Motor"
+    },
+    {
+      "file": "GameForge_Patch_CircuitBoard.json",
+      "category": "assembler",
+      "product": "Desc_CircuitBoard"
+    },
+    {
+      "file": "GameForge_Patch_AILimiter.json",
+      "category": "assembler",
+      "product": "Desc_CircuitBoardHighSpeed"
+    },
+    {
+      "file": "GameForge_Patch_AlcladSheet.json",
+      "category": "assembler",
+      "product": "Desc_AluminumPlate"
+    },
+    {
+      "file": "GameForge_Patch_HeavyModularFrame.json",
+      "category": "manufacturer",
+      "product": "Desc_ModularFrameHeavy"
+    },
+    {
+      "file": "GameForge_Patch_Computer.json",
+      "category": "manufacturer",
+      "product": "Desc_Computer"
+    },
+    {
+      "file": "GameForge_Patch_HighSpeedConnector.json",
+      "category": "manufacturer",
+      "product": "Desc_HighSpeedConnector"
+    },
+    {
+      "file": "GameForge_Patch_CrystalOscillator.json",
+      "category": "manufacturer",
+      "product": "Desc_CrystalOscillator"
+    },
+    {
+      "file": "GameForge_Patch_Supercomputer.json",
+      "category": "manufacturer",
+      "product": "Desc_ComputerSuper"
+    },
+    {
+      "file": "GameForge_Patch_TurboMotor.json",
+      "category": "manufacturer",
+      "product": "Desc_MotorLightweight"
+    },
+    {
+      "file": "GameForge_Patch_Plastic.json",
+      "category": "refinery",
+      "product": "Desc_Plastic"
+    },
+    {
+      "file": "GameForge_Patch_Rubber.json",
+      "category": "refinery",
+      "product": "Desc_Rubber"
+    },
+    {
+      "file": "GameForge_Patch_SmartPlating.json",
+      "category": "spaceElevator",
+      "product": "Desc_SpaceElevatorPart_1"
+    },
+    {
+      "file": "GameForge_Patch_VersatileFramework.json",
+      "category": "spaceElevator",
+      "product": "Desc_SpaceElevatorPart_2"
+    },
+    {
+      "file": "GameForge_Patch_AutomatedWiring.json",
+      "category": "spaceElevator",
+      "product": "Desc_SpaceElevatorPart_3"
+    }
+  ]
+}

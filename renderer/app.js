@@ -10,7 +10,7 @@ function showToast(message, type = 'info') {
   setTimeout(() => el.remove(), 3500);
 }
 
-// ==================== WINDOW CONTROLS ====================
+// ==================== WINDOW CONTROLS & HOTKEYS ====================
 document.getElementById('btn-min').addEventListener('click', () => window.api.window.minimize());
 document.getElementById('btn-max').addEventListener('click', () => window.api.window.maximize());
 document.getElementById('btn-close').addEventListener('click', () => window.api.window.close());
@@ -26,7 +26,6 @@ document.getElementById('btn-hotkeys').addEventListener('click', async () => {
   showToast(active ? 'Globale Hotkeys (Alt+F1..F8) aktiviert' : 'Globale Hotkeys pausiert');
 });
 
-// Subtle trainer beep (high = ON, low = OFF)
 let audioCtx = null;
 function playToggleBeep(enabled) {
   try {
@@ -46,7 +45,6 @@ function playToggleBeep(enabled) {
   }
 }
 
-// Listen for global Alt+F1..F8 hotkeys from Electron main process
 window.api.hotkeys.onTriggered(({ slot, label }) => {
   const activePanel = document.querySelector('.game-panel.active');
   if (!activePanel) return;
@@ -62,7 +60,7 @@ window.api.hotkeys.onTriggered(({ slot, label }) => {
   showToast(`[${label}] ${rowName}: ${checkbox.checked ? 'AN' : 'AUS'}`, checkbox.checked ? 'success' : 'info');
 });
 
-// ==================== NAVIGATION ====================
+// ==================== NAVIGATION & SUBTABS ====================
 document.querySelectorAll('.game-nav-item').forEach((btn) => {
   btn.addEventListener('click', () => {
     const game = btn.dataset.game;
@@ -73,6 +71,17 @@ document.querySelectorAll('.game-nav-item').forEach((btn) => {
   });
 });
 
+document.querySelectorAll('.subtab').forEach((tab) => {
+  tab.addEventListener('click', () => {
+    const target = tab.dataset.sftab;
+    document.querySelectorAll('.subtab').forEach((t) => t.classList.remove('active'));
+    tab.classList.add('active');
+    document.querySelectorAll('.subtab-pane').forEach((p) => p.classList.remove('active'));
+    document.getElementById(`sftab-${target}`).classList.add('active');
+  });
+});
+
+// ==================== 1-CLICK LAUNCH ====================
 document.querySelectorAll('[data-launch]').forEach((btn) => {
   btn.addEventListener('click', async () => {
     const gameId = btn.dataset.launch;
@@ -88,6 +97,7 @@ document.querySelectorAll('[data-launch]').forEach((btn) => {
     } else if (gameId === 'satisfactory') {
       options = {
         ...readSatisfactoryForm(),
+        categories: readSatisfactoryCategories(),
         autoBackup: document.getElementById('sf-autoBackup').checked
       };
     }
@@ -107,7 +117,7 @@ document.querySelectorAll('[data-launch]').forEach((btn) => {
 // ==================== GAME DETECTION ====================
 async function refreshDetection() {
   detectedGames = await window.api.games.detect();
-  for (const id of ['factorio', 'rimworld', 'satisfactory']) {
+  for (const id of ['satisfactory', 'factorio', 'rimworld']) {
     const g = detectedGames[id];
     const statusEl = document.getElementById(`status-${id}`);
     const dotEl = document.getElementById(`dot-${id}`);
@@ -127,6 +137,315 @@ async function refreshDetection() {
 document.getElementById('btn-rescan').addEventListener('click', async () => {
   await refreshAll();
   showToast('Alle Spiele und Ordner wurden neu gescannt.', 'success');
+});
+
+// ==================== SATISFACTORY ====================
+const sfProgressPanel = document.getElementById('sf-progress-panel');
+const sfProgressStep = document.getElementById('sf-progress-step');
+const sfProgressPct = document.getElementById('sf-progress-pct');
+const sfProgressFill = document.getElementById('sf-progress-fill');
+const sfProgressLog = document.getElementById('sf-progress-log');
+
+function startSfProgress(step, initialLog) {
+  sfProgressPanel.style.display = 'flex';
+  sfProgressPct.textContent = '5%';
+  sfProgressFill.style.width = '5%';
+  sfProgressStep.textContent = step;
+  sfProgressLog.textContent = initialLog || '';
+}
+
+window.api.satisfactory.onInstallProgress(({ percent, step, log }) => {
+  sfProgressPanel.style.display = 'flex';
+  if (typeof percent === 'number') {
+    sfProgressPct.textContent = `${percent}%`;
+    sfProgressFill.style.width = `${percent}%`;
+  }
+  if (step) sfProgressStep.textContent = step;
+  if (log) {
+    sfProgressLog.textContent += (sfProgressLog.textContent ? '\n' : '') + log;
+    sfProgressLog.scrollTop = sfProgressLog.scrollHeight;
+  }
+});
+
+function readSatisfactoryForm() {
+  const extra = document.getElementById('sf-flightMode').checked;
+  return {
+    unlimitedItems: document.getElementById('sf-unlimitedItems').checked,
+    fillAllContainers: document.getElementById('sf-fillAllContainers').checked,
+    godMode: document.getElementById('sf-godMode').checked,
+    noFallDamage: document.getElementById('sf-noFallDamage').checked,
+    infiniteMachines: document.getElementById('sf-infiniteMachines').checked,
+    flightMode: extra,
+    noPower: extra,
+    unlockAll: extra
+  };
+}
+
+function readSatisfactoryCategories() {
+  const cats = {};
+  document.querySelectorAll('.sf-cat-toggle').forEach((el) => {
+    cats[el.dataset.cat] = el.checked;
+  });
+  return cats;
+}
+
+async function loadSatisfactory() {
+  const data = await window.api.satisfactory.overview();
+
+  document.getElementById('sf-save-count').textContent = data.saves.length;
+  document.getElementById('sf-bp-count').textContent = data.blueprints.length;
+  document.getElementById('sf-bak-count').textContent = data.backups.length;
+
+  const fsStat = data.ficsitStatus || {};
+  if (fsStat.vanillaMode) {
+    document.getElementById('sf-sml-state').textContent = 'Vanilla-Modus (Alle Mods aus)';
+  } else if (data.modLoader?.smlInstalled) {
+    document.getElementById('sf-sml-state').textContent = `Aktiv (Profil: ${fsStat.activeProfile || 'Default'})`;
+  } else {
+    document.getElementById('sf-sml-state').textContent = 'Nicht installiert';
+  }
+
+  const own = data.ownMod || {};
+  document.getElementById('sf-ownmod-state').textContent = own.installed
+    ? `Aktiv (${own.activeCount}/${own.totalCount} Rezepte, v${own.version})`
+    : `Aus (0/${own.totalCount} Rezepte)`;
+
+  const p = data.profile?.options || data.profile || {};
+  document.getElementById('sf-unlimitedItems').checked = Boolean(p.unlimitedItems);
+  document.getElementById('sf-fillAllContainers').checked = Boolean(p.fillAllContainers);
+  document.getElementById('sf-godMode').checked = Boolean(p.godMode);
+  document.getElementById('sf-noFallDamage').checked = Boolean(p.noFallDamage);
+  document.getElementById('sf-infiniteMachines').checked = Boolean(own.installed || p.infiniteMachines);
+  document.getElementById('sf-flightMode').checked = Boolean(p.flightMode);
+
+  const itemsEl = document.getElementById('sf-items-list');
+  itemsEl.innerHTML = '';
+  for (const item of data.items || []) {
+    const row = document.createElement('div');
+    row.className = 'resource-row';
+    row.innerHTML = `
+      <div>
+        <div class="resource-name">${item.name}</div>
+        <div class="resource-count">${item.id}</div>
+      </div>
+      <div class="resource-actions">
+        <button class="btn btn-secondary btn-sm" data-give="!give ${item.id} ${item.stack}">+${item.stack}</button>
+        <button class="btn btn-primary btn-sm" data-give="!give ${item.id} 99999">Max</button>
+      </div>
+    `;
+    itemsEl.appendChild(row);
+  }
+
+  itemsEl.querySelectorAll('[data-give]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const cmd = btn.dataset.give;
+      if (document.getElementById('sf-autoSend')?.checked) {
+        const res = await window.api.satisfactory.sendCommand(cmd);
+        showToast(
+          res.sent ? `Direkt an Satisfactory gesendet: ${cmd}` : `Kopiert (Spiel laeuft nicht): ${cmd}`,
+          'success'
+        );
+      } else {
+        await window.api.satisfactory.copyCommand(cmd);
+        showToast(`Spawner-Befehl kopiert: ${cmd}`, 'success');
+      }
+    });
+  });
+
+  const savesEl = document.getElementById('sf-saves-list');
+  if (!data.saves.length) {
+    savesEl.innerHTML = '<div class="empty-state">Noch keine Satisfactory-Savegames gefunden.</div>';
+    return;
+  }
+
+  savesEl.innerHTML = '';
+  for (const s of data.saves) {
+    const row = document.createElement('div');
+    row.className = 'save-row';
+    row.innerHTML = `
+      <div>
+        <div class="save-name">${s.name}</div>
+        <div class="save-meta">${s.sizeMB} MB &middot; ${new Date(s.modifiedAt).toLocaleString('de-DE')}</div>
+      </div>
+      <button class="btn btn-secondary btn-sm" data-sf-backup="${s.path}">Backup</button>
+    `;
+    savesEl.appendChild(row);
+  }
+
+  savesEl.querySelectorAll('[data-sf-backup]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      try {
+        const res = await window.api.satisfactory.backup(btn.dataset.sfBackup);
+        showToast(`Satisfactory Backup erstellt: ${res.backupName}`, 'success');
+        await loadSatisfactory();
+      } catch (err) {
+        showToast(err.message || 'Backup fehlgeschlagen.', 'error');
+      }
+    });
+  });
+}
+
+const SF_TOGGLE_COMMANDS = {
+  'sf-unlimitedItems': '!nocost',
+  'sf-fillAllContainers': '!giveall 500',
+  'sf-godMode': '!god',
+  'sf-noFallDamage': '!nofalldamage',
+  'sf-flightMode': '!fly'
+};
+
+document.querySelectorAll('#sftab-trainer .toggle').forEach((inp) => {
+  inp.addEventListener('change', async () => {
+    try {
+      await window.api.satisfactory.saveProfile(readSatisfactoryForm());
+
+      // Toggle own ContentLib machine mod directly on/off when Alt+F5 / sf-infiniteMachines changes
+      if (inp.id === 'sf-infiniteMachines') {
+        const res = await window.api.satisfactory.toggleOwnMod({
+          enabled: inp.checked,
+          categories: readSatisfactoryCategories()
+        });
+        await loadSatisfactory();
+        showToast(
+          inp.checked
+            ? `Eigene Maschinen-Mod AN (${res.count || 0} Rezepte aktiv)!`
+            : 'Eigene Maschinen-Mod AUS (alle Maschinen wieder normal Vanilla)!',
+          'success'
+        );
+        return;
+      }
+
+      const cmd = SF_TOGGLE_COMMANDS[inp.id];
+      if (cmd && document.getElementById('sf-autoSend')?.checked) {
+        const res = await window.api.satisfactory.sendCommand(cmd);
+        if (res.sent) showToast(`Automatisch an Satisfactory gesendet: ${cmd}`, 'success');
+      }
+    } catch {
+      // ignore silent autosave errors
+    }
+  });
+});
+
+document.getElementById('sf-setup-all-mods').addEventListener('click', async (e) => {
+  const btn = e.currentTarget;
+  btn.disabled = true;
+  const orig = btn.textContent;
+  btn.textContent = 'Richte ein...';
+  startSfProgress('Starte Satisfactory Mod-Einrichtung...', '[Start] Speichere Profil & schalte Konsole (F6) frei...');
+
+  try {
+    await window.api.satisfactory.saveProfile(readSatisfactoryForm());
+    await window.api.satisfactory.enableConsole();
+    const res = await window.api.satisfactory.installModPack({
+      modRefs: ['ContentLib', 'UtilityMod', 'EasyCheat'],
+      categories: readSatisfactoryCategories()
+    });
+    await loadSatisfactory();
+    showToast(`Alle Satisfactory-Mods eingerichtet (${res.ownModDeploy?.count || 0} eigene Rezepte aktiv)!`, 'success');
+  } catch (err) {
+    sfProgressStep.textContent = 'Fehler bei der Einrichtung';
+    sfProgressLog.textContent += `\n[FEHLER] ${err.message || 'Unbekannter Fehler'}`;
+    showToast(err.message || 'Satisfactory-Mods konnten nicht eingerichtet werden.', 'error');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = orig;
+  }
+});
+
+document.getElementById('sf-vanilla-btn').addEventListener('click', async (e) => {
+  const btn = e.currentTarget;
+  btn.disabled = true;
+  startSfProgress('Wechsle in den 100% Vanilla-Modus...', '[Vanilla] Entferne eigene Patches & schalte Mods aus...');
+  try {
+    await window.api.satisfactory.setVanilla(true);
+    await loadSatisfactory();
+    showToast('Satisfactory ist jetzt wieder 100% Vanilla (alle Mods & Patches aus)!', 'success');
+  } catch (err) {
+    sfProgressStep.textContent = 'Fehler beim Vanilla-Wechsel';
+    sfProgressLog.textContent += `\n[FEHLER] ${err.message}`;
+    showToast(err.message || 'Vanilla-Wechsel fehlgeschlagen.', 'error');
+  } finally {
+    btn.disabled = false;
+  }
+});
+
+document.getElementById('sf-apply-ownmod').addEventListener('click', async () => {
+  try {
+    const res = await window.api.satisfactory.toggleOwnMod({
+      enabled: true,
+      categories: readSatisfactoryCategories()
+    });
+    await loadSatisfactory();
+    showToast(`Eigene Maschinen-Mod aktualisiert (${res.count} Rezepte aktiv)!`, 'success');
+  } catch (err) {
+    showToast(err.message || 'Kategorien konnten nicht angewendet werden.', 'error');
+  }
+});
+
+document.getElementById('sf-disable-ownmod').addEventListener('click', async () => {
+  try {
+    await window.api.satisfactory.toggleOwnMod({ enabled: false });
+    await loadSatisfactory();
+    showToast('Eigene Maschinen-Mod komplett ausgeschaltet (Vanilla-Rezepte aktiv)!', 'success');
+  } catch (err) {
+    showToast(err.message || 'Konnte eigene Mod nicht deaktivieren.', 'error');
+  }
+});
+
+document.getElementById('sf-update-ownmod').addEventListener('click', async (e) => {
+  const btn = e.currentTarget;
+  btn.disabled = true;
+  startSfProgress('Pruefe Update fuer eigene Maschinen-Mod...', '[Mod-Update] Verbinde...');
+  try {
+    const res = await window.api.satisfactory.updateOwnMod(readSatisfactoryCategories());
+    await loadSatisfactory();
+    showToast(`Eigene Maschinen-Mod aktualisiert (${res.count} Rezepte, Quelle: ${res.source})!`, 'success');
+  } catch (err) {
+    showToast(err.message || 'Mod-Update fehlgeschlagen.', 'error');
+  } finally {
+    btn.disabled = false;
+  }
+});
+
+document.getElementById('sf-apply-profile').addEventListener('click', async () => {
+  try {
+    const res = await window.api.satisfactory.saveProfile(readSatisfactoryForm());
+    showToast(`Satisfactory-Profil gespeichert (${res.generatedCommands.length} Befehle kopiert)!`, 'success');
+  } catch (err) {
+    showToast(err.message || 'Profil konnte nicht gespeichert werden.', 'error');
+  }
+});
+
+document.getElementById('sf-enable-console').addEventListener('click', async () => {
+  try {
+    const res = await window.api.satisfactory.enableConsole();
+    showToast(`Konsole in Input.ini freigeschaltet (Taste: ${res.consoleKey})!`, 'success');
+  } catch (err) {
+    showToast(err.message || 'Input.ini konnte nicht geschrieben werden.', 'error');
+  }
+});
+
+document.getElementById('sf-pick-install').addEventListener('click', async () => {
+  const updated = await window.api.games.pickFolder('satisfactory', 'installDir');
+  if (updated) {
+    detectedGames = updated;
+    await refreshDetection();
+    await loadSatisfactory();
+    showToast('Satisfactory Spiel-Ordner gespeichert!', 'success');
+  }
+});
+
+document.getElementById('sf-refresh').addEventListener('click', loadSatisfactory);
+document.getElementById('sf-open-saves').addEventListener('click', () => {
+  const p = detectedGames.satisfactory?.dataPaths?.savesDir;
+  if (p) window.api.games.openFolder(p);
+});
+document.getElementById('sf-pick-saves').addEventListener('click', async () => {
+  const updated = await window.api.games.pickFolder('satisfactory', 'savesDir');
+  if (updated) {
+    detectedGames = updated;
+    await loadSatisfactory();
+    showToast('Satisfactory Saves-Ordner aktualisiert.', 'success');
+  }
 });
 
 // ==================== FACTORIO ====================
@@ -156,7 +475,7 @@ function readFactorioForm() {
 function renderFactorioStatus(status) {
   document.getElementById('fac-mod-state').textContent = status.installed
     ? `Aktiv (v${status.modVersion})`
-    : 'Nicht installiert';
+    : 'Vanilla (Mod aus)';
   document.getElementById('fac-mods-path').textContent = status.modsDir;
 
   const c = status.config || {};
@@ -180,7 +499,6 @@ async function loadFactorio() {
   renderFactorioStatus(status);
 }
 
-// Auto-save Factorio options whenever a toggle or slider changes
 let facSaveTimer = null;
 document.querySelectorAll('#panel-factorio input').forEach((inp) => {
   inp.addEventListener('change', () => {
@@ -190,35 +508,31 @@ document.querySelectorAll('#panel-factorio input').forEach((inp) => {
         const status = await window.api.factorio.apply(readFactorioForm());
         document.getElementById('fac-mod-state').textContent = status.installed
           ? `Aktiv (v${status.modVersion}) • Auto-Sync`
-          : 'Nicht installiert';
-      } catch {
-        // ignore silent autosave errors
-      }
+          : 'Vanilla (Mod aus)';
+      } catch {}
     }, 250);
   });
 });
 
-async function setupFactorioMod(btn) {
-  if (btn) btn.disabled = true;
+document.getElementById('fac-setup-all-mods').addEventListener('click', async (e) => {
+  const btn = e.currentTarget;
+  btn.disabled = true;
   try {
     const status = await window.api.factorio.apply(readFactorioForm());
     renderFactorioStatus(status);
-    showToast('Factorio-Mod vollstaendig eingerichtet & in mod-list.json aktiviert!', 'success');
+    showToast('Factorio-Mod vollstaendig eingerichtet & aktiviert!', 'success');
   } catch (err) {
     showToast(err.message || 'Fehler beim Einrichten der Factorio-Mod.', 'error');
   } finally {
-    if (btn) btn.disabled = false;
+    btn.disabled = false;
   }
-}
-
-document.getElementById('fac-setup-all-mods').addEventListener('click', (e) => setupFactorioMod(e.currentTarget));
-document.getElementById('fac-apply-btn').addEventListener('click', (e) => setupFactorioMod(e.currentTarget));
+});
 
 document.getElementById('fac-uninstall-btn').addEventListener('click', async () => {
   try {
     const status = await window.api.factorio.uninstall();
     renderFactorioStatus(status);
-    showToast('Factorio Companion-Mod wurde entfernt.');
+    showToast('Factorio-Mod entfernt – Factorio ist wieder 100% Vanilla!', 'success');
   } catch (err) {
     showToast(err.message || 'Fehler beim Entfernen.', 'error');
   }
@@ -311,9 +625,9 @@ async function loadRimworld() {
 
   const modStatusEl = document.getElementById('rw-mod-status');
   if (overview.modStatus?.installed) {
-    modStatusEl.textContent = `Eigene Mod installiert${overview.modStatus.enabledInConfig ? ' & in ModsConfig.xml aktiv' : ''}`;
+    modStatusEl.textContent = `Eigene Mod aktiv${overview.modStatus.enabledInConfig ? ' (in ModsConfig.xml)' : ''}`;
   } else if (overview.modsDir) {
-    modStatusEl.textContent = `Mods-Ordner bereit (${overview.modsDir})`;
+    modStatusEl.textContent = `Vanilla (Mod aus) • Ordner bereit`;
   } else {
     modStatusEl.textContent = 'Bitte einmal deinen RimWorld Mods-Ordner waehlen';
   }
@@ -369,13 +683,9 @@ document.getElementById('rw-max-needs-btn').addEventListener('click', async () =
   }
 });
 
-document.getElementById('rw-open-saves').addEventListener('click', () => {
-  const p = detectedGames.rimworld?.dataPaths?.savesDir;
-  if (p) window.api.games.openFolder(p);
-});
-
-async function setupRimworldMod(btn) {
-  if (btn) btn.disabled = true;
+document.getElementById('rw-setup-all-mods').addEventListener('click', async (e) => {
+  const btn = e.currentTarget;
+  btn.disabled = true;
   try {
     await window.api.rimworld.installMod({ bigStacks: true, instantCraft: true });
     await loadRimworld();
@@ -383,12 +693,24 @@ async function setupRimworldMod(btn) {
   } catch (err) {
     showToast(err.message || 'RimWorld-Mod konnte nicht eingerichtet werden.', 'error');
   } finally {
-    if (btn) btn.disabled = false;
+    btn.disabled = false;
   }
-}
+});
 
-document.getElementById('rw-setup-all-mods').addEventListener('click', (e) => setupRimworldMod(e.currentTarget));
-document.getElementById('rw-install-mod-btn').addEventListener('click', (e) => setupRimworldMod(e.currentTarget));
+document.getElementById('rw-uninstall-mod-btn').addEventListener('click', async () => {
+  try {
+    await window.api.rimworld.uninstallMod();
+    await loadRimworld();
+    showToast('RimWorld-Mod entfernt – RimWorld ist wieder 100% Vanilla!', 'success');
+  } catch (err) {
+    showToast(err.message || 'Mod konnte nicht entfernt werden.', 'error');
+  }
+});
+
+document.getElementById('rw-open-saves').addEventListener('click', () => {
+  const p = detectedGames.rimworld?.dataPaths?.savesDir;
+  if (p) window.api.games.openFolder(p);
+});
 
 document.getElementById('rw-pick-mods').addEventListener('click', async () => {
   const updated = await window.api.games.pickFolder('rimworld', 'modsDir');
@@ -408,240 +730,7 @@ document.getElementById('rw-pick-saves').addEventListener('click', async () => {
   }
 });
 
-// ==================== SATISFACTORY ====================
-function readSatisfactoryForm() {
-  const extra = document.getElementById('sf-flightMode').checked;
-  return {
-    unlimitedItems: document.getElementById('sf-unlimitedItems').checked,
-    fillAllContainers: document.getElementById('sf-fillAllContainers').checked,
-    godMode: document.getElementById('sf-godMode').checked,
-    noFallDamage: document.getElementById('sf-noFallDamage').checked,
-    infiniteMachines: document.getElementById('sf-infiniteMachines').checked,
-    flightMode: extra,
-    noPower: extra,
-    unlockAll: extra
-  };
-}
-
-async function loadSatisfactory() {
-  const data = await window.api.satisfactory.overview();
-
-  document.getElementById('sf-save-count').textContent = data.saves.length;
-  document.getElementById('sf-bp-count').textContent = data.blueprints.length;
-  document.getElementById('sf-bak-count').textContent = data.backups.length;
-  document.getElementById('sf-sml-state').textContent = data.modLoader?.smlInstalled
-    ? 'Installiert (SML aktiv)'
-    : 'Nicht erkannt (optional ueber SMM)';
-
-  const p = data.profile?.options || data.profile || {};
-  document.getElementById('sf-unlimitedItems').checked = Boolean(p.unlimitedItems);
-  document.getElementById('sf-fillAllContainers').checked = Boolean(p.fillAllContainers);
-  document.getElementById('sf-godMode').checked = Boolean(p.godMode);
-  document.getElementById('sf-noFallDamage').checked = Boolean(p.noFallDamage);
-  document.getElementById('sf-infiniteMachines').checked = Boolean(p.infiniteMachines);
-  document.getElementById('sf-flightMode').checked = Boolean(p.flightMode);
-
-  const itemsEl = document.getElementById('sf-items-list');
-  itemsEl.innerHTML = '';
-  for (const item of data.items || []) {
-    const row = document.createElement('div');
-    row.className = 'resource-row';
-    row.innerHTML = `
-      <div>
-        <div class="resource-name">${item.name}</div>
-        <div class="resource-count">${item.id}</div>
-      </div>
-      <div class="resource-actions">
-        <button class="btn btn-secondary btn-sm" data-give="!give ${item.id} ${item.stack}">+${item.stack}</button>
-        <button class="btn btn-primary btn-sm" data-give="!give ${item.id} 99999">Max</button>
-      </div>
-    `;
-    itemsEl.appendChild(row);
-  }
-
-  itemsEl.querySelectorAll('[data-give]').forEach((btn) => {
-    btn.addEventListener('click', async () => {
-      const cmd = btn.dataset.give;
-      if (document.getElementById('sf-autoSend')?.checked) {
-        const res = await window.api.satisfactory.sendCommand(cmd);
-        showToast(
-          res.sent ? `Direkt an Satisfactory gesendet: ${cmd}` : `Kopiert (Spiel laeuft nicht): ${cmd}`,
-          'success'
-        );
-      } else {
-        await window.api.satisfactory.copyCommand(cmd);
-        showToast(`Spawner-Befehl kopiert: ${cmd}`, 'success');
-      }
-    });
-  });
-
-  const savesEl = document.getElementById('sf-saves-list');
-  if (!data.saves.length) {
-    savesEl.innerHTML = '<div class="empty-state">Keine Satisfactory-Savegames gefunden. Klicke oben auf "Pfad aendern", falls dein Ordner woanders liegt.</div>';
-    return;
-  }
-
-  savesEl.innerHTML = '';
-  for (const s of data.saves) {
-    const row = document.createElement('div');
-    row.className = 'save-row';
-    row.innerHTML = `
-      <div>
-        <div class="save-name">${s.name}</div>
-        <div class="save-meta">${s.sizeMB} MB &middot; ${new Date(s.modifiedAt).toLocaleString('de-DE')}</div>
-      </div>
-      <button class="btn btn-secondary btn-sm" data-sf-backup="${s.path}">Backup</button>
-    `;
-    savesEl.appendChild(row);
-  }
-
-  savesEl.querySelectorAll('[data-sf-backup]').forEach((btn) => {
-    btn.addEventListener('click', async () => {
-      try {
-        const res = await window.api.satisfactory.backup(btn.dataset.sfBackup);
-        showToast(`Satisfactory Backup erstellt: ${res.backupName}`, 'success');
-        await loadSatisfactory();
-      } catch (err) {
-        showToast(err.message || 'Backup fehlgeschlagen.', 'error');
-      }
-    });
-  });
-}
-
-const SF_TOGGLE_COMMANDS = {
-  'sf-unlimitedItems': '!nocost',
-  'sf-fillAllContainers': '!giveall 500',
-  'sf-godMode': '!god',
-  'sf-noFallDamage': '!nofalldamage',
-  'sf-infiniteMachines': '!instantcraft',
-  'sf-flightMode': '!fly'
-};
-
-// Auto-save Satisfactory profile & auto-send command into running game on toggle change
-document.querySelectorAll('#panel-satisfactory .toggle').forEach((inp) => {
-  inp.addEventListener('change', async () => {
-    try {
-      await window.api.satisfactory.saveProfile(readSatisfactoryForm());
-      const cmd = SF_TOGGLE_COMMANDS[inp.id];
-      if (cmd && document.getElementById('sf-autoSend')?.checked) {
-        const res = await window.api.satisfactory.sendCommand(cmd);
-        if (res.sent) {
-          showToast(`Automatisch an Satisfactory gesendet: ${cmd}`, 'success');
-        }
-      }
-    } catch {
-      // ignore silent autosave errors
-    }
-  });
-});
-
-document.getElementById('sf-open-ficsit').addEventListener('click', () => {
-  window.api.games.openUrl('https://ficsit.app/');
-});
-
-const sfProgressPanel = document.getElementById('sf-progress-panel');
-const sfProgressStep = document.getElementById('sf-progress-step');
-const sfProgressPct = document.getElementById('sf-progress-pct');
-const sfProgressFill = document.getElementById('sf-progress-fill');
-const sfProgressLog = document.getElementById('sf-progress-log');
-
-window.api.satisfactory.onInstallProgress(({ percent, step, log }) => {
-  sfProgressPanel.style.display = 'flex';
-  if (typeof percent === 'number') {
-    sfProgressPct.textContent = `${percent}%`;
-    sfProgressFill.style.width = `${percent}%`;
-  }
-  if (step) sfProgressStep.textContent = step;
-  if (log) {
-    sfProgressLog.textContent += (sfProgressLog.textContent ? '\n' : '') + log;
-    sfProgressLog.scrollTop = sfProgressLog.scrollHeight;
-  }
-});
-
-async function setupAllSatisfactoryMods(btn) {
-  btn.disabled = true;
-  const origText = btn.textContent;
-  btn.textContent = 'Richte Satisfactory-Mods ein...';
-
-  sfProgressPanel.style.display = 'flex';
-  sfProgressPct.textContent = '2%';
-  sfProgressFill.style.width = '2%';
-  sfProgressStep.textContent = 'Starte Satisfactory Mod-Einrichtung...';
-  sfProgressLog.textContent = '[Start] Speichere Profil & schalte Konsole (F6) frei...';
-
-  try {
-    await window.api.satisfactory.saveProfile(readSatisfactoryForm());
-    await window.api.satisfactory.enableConsole();
-    const res = await window.api.satisfactory.installModPack([
-      'ContentLib',
-      'UtilityMod',
-      'EasyCheat'
-    ]);
-    await loadSatisfactory();
-    showToast(`Alle Satisfactory-Mods komplett eingerichtet (${res.mods.join(', ')} + 17 Maschinen-Patches)!`, 'success');
-  } catch (err) {
-    sfProgressStep.textContent = 'Fehler bei der Einrichtung';
-    sfProgressLog.textContent += `\n[FEHLER] ${err.message || 'Unbekannter Fehler'}`;
-    sfProgressLog.scrollTop = sfProgressLog.scrollHeight;
-    showToast(err.message || 'Satisfactory-Mods konnten nicht eingerichtet werden.', 'error');
-  } finally {
-    btn.disabled = false;
-    btn.textContent = origText;
-  }
-}
-
-document.getElementById('sf-pick-install').addEventListener('click', async () => {
-  const updated = await window.api.games.pickFolder('satisfactory', 'installDir');
-  if (updated) {
-    detectedGames = updated;
-    await refreshDetection();
-    await loadSatisfactory();
-    showToast('Satisfactory Spiel-Ordner gespeichert!', 'success');
-  }
-});
-
-document.getElementById('sf-setup-all-mods').addEventListener('click', (e) => setupAllSatisfactoryMods(e.currentTarget));
-document.getElementById('sf-install-modpack').addEventListener('click', (e) => setupAllSatisfactoryMods(e.currentTarget));
-
-document.getElementById('sf-apply-profile').addEventListener('click', async () => {
-  try {
-    const res = await window.api.satisfactory.saveProfile(readSatisfactoryForm());
-    const count = res.generatedCommands.length;
-    showToast(
-      count
-        ? `Satisfactory-Profil gespeichert & ${count} Befehle in Zwischenablage kopiert!`
-        : 'Satisfactory-Profil gespeichert (alle Optionen aus).',
-      'success'
-    );
-  } catch (err) {
-    showToast(err.message || 'Profil konnte nicht gespeichert werden.', 'error');
-  }
-});
-
-document.getElementById('sf-enable-console').addEventListener('click', async () => {
-  try {
-    const res = await window.api.satisfactory.enableConsole();
-    showToast(`Konsole in Input.ini freigeschaltet (Taste: ${res.consoleKey})!`, 'success');
-  } catch (err) {
-    showToast(err.message || 'Input.ini konnte nicht geschrieben werden.', 'error');
-  }
-});
-
-document.getElementById('sf-refresh').addEventListener('click', loadSatisfactory);
-document.getElementById('sf-open-saves').addEventListener('click', () => {
-  const p = detectedGames.satisfactory?.dataPaths?.savesDir;
-  if (p) window.api.games.openFolder(p);
-});
-document.getElementById('sf-pick-saves').addEventListener('click', async () => {
-  const updated = await window.api.games.pickFolder('satisfactory', 'savesDir');
-  if (updated) {
-    detectedGames = updated;
-    await loadSatisfactory();
-    showToast('Satisfactory Saves-Ordner aktualisiert.', 'success');
-  }
-});
-
-// ==================== GITHUB UPDATER ====================
+// ==================== STANDALONE HTTPS AUTO-UPDATER ====================
 const versionPill = document.getElementById('app-version-pill');
 const updaterStatus = document.getElementById('updater-status');
 const btnCheckUpdate = document.getElementById('btn-check-update');
@@ -690,8 +779,7 @@ btnApplyUpdate.addEventListener('click', async () => {
 // ==================== INIT ====================
 async function refreshAll() {
   await refreshDetection();
-  await Promise.all([loadFactorio(), loadRimworld(), loadSatisfactory(), loadUpdaterInfo()]);
-  // Silent background update check on app startup
+  await Promise.all([loadSatisfactory(), loadFactorio(), loadRimworld(), loadUpdaterInfo()]);
   window.api.updater.check().then((res) => {
     if (res && res.updateAvailable) {
       updaterStatus.textContent = res.message;

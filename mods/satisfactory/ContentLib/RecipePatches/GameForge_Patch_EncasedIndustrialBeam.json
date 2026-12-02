@@ -1,0 +1,13 @@
+//Game/FactoryGame/Recipes/Assembler/Recipe_EncasedIndustrialBeam.Recipe_EncasedIndustrialBeam_C
+{
+  "$schema": "https://raw.githubusercontent.com/budak7273/ContentLib_Documentation/main/JsonSchemas/CL_Recipe.json",
+  "ClearIngredients": true,
+  "Ingredients": [],
+  "Products": [
+    {
+      "Item": "Desc_SteelPlateReinforced",
+      "Amount": 200
+    }
+  ],
+  "ManufacturingDuration": 0.1
+}

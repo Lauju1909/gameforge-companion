@@ -179,10 +179,13 @@ ipcMain.handle('games:launch', async (_event, payload) => {
 
     const modDeploy = satisfactoryMod.deployToGame(
       game.install.installDir,
-      Boolean(options.infiniteMachines)
+      Boolean(options.infiniteMachines),
+      options.categories
     );
     if (modDeploy.deployed) {
-      actions.push(`Eigene Maschinen-Mod (${modDeploy.count} Rezepte) im Mod-Ordner aktiv`);
+      actions.push(`Eigene Maschinen-Mod (${modDeploy.count} Rezepte) aktiv`);
+    } else if (modDeploy.removed) {
+      actions.push('Eigene Maschinen-Mod sauber deaktiviert (Vanilla-Rezepte)');
     }
 
     if (saved.generatedCommands.length) {
@@ -291,6 +294,16 @@ ipcMain.handle('rimworld:installMod', (_event, options) => {
   return rimworld.installRimworldMod(modsDir, paths.configDir, options || {});
 });
 
+ipcMain.handle('rimworld:uninstallMod', () => {
+  const settings = loadSettings();
+  const detected = detector.detectAllGames(settings.customPaths || {});
+  const paths = detected.rimworld.dataPaths;
+  const modsDir =
+    paths.modsDir ||
+    (detected.rimworld.install.installDir ? path.join(detected.rimworld.install.installDir, 'Mods') : null);
+  return rimworld.uninstallRimworldMod(modsDir, paths.configDir);
+});
+
 ipcMain.handle('rimworld:inspect', (_event, savePath) => {
   return rimworld.inspectSave(savePath);
 });
@@ -320,16 +333,26 @@ ipcMain.handle('rimworld:setDevMode', (_event, enabled) => {
 });
 
 // Satisfactory handlers
-ipcMain.handle('satisfactory:overview', () => {
+ipcMain.handle('satisfactory:overview', async () => {
   const settings = loadSettings();
   const detected = detector.detectAllGames(settings.customPaths || {});
   const paths = detected.satisfactory.dataPaths;
-  return satisfactory.getOverview(
+  const installDir = detected.satisfactory.install.installDir;
+  const overview = satisfactory.getOverview(
     paths.savesDir,
     paths.blueprintsDir,
     paths.configDir,
-    detected.satisfactory.install.installDir
+    installDir
   );
+  const ficsitStatus = await ficsit.getStatus(app.getPath('userData'), installDir);
+  const ownMod = satisfactoryMod.getInstalledStatus(installDir);
+  return {
+    ...overview,
+    installDir,
+    ficsitStatus,
+    ownMod,
+    categories: satisfactoryMod.RECIPE_CATEGORIES
+  };
 });
 
 ipcMain.handle('games:openUrl', async (_event, url) => {
@@ -376,14 +399,17 @@ ipcMain.handle('satisfactory:ficsitStatus', () => {
   return ficsit.getStatus(app.getPath('userData'));
 });
 
-ipcMain.handle('satisfactory:installModPack', async (_event, modRefs) => {
+ipcMain.handle('satisfactory:installModPack', async (_event, payload) => {
+  const modRefs = Array.isArray(payload) ? payload : payload?.modRefs || ['ContentLib', 'UtilityMod', 'EasyCheat'];
+  const categories = Array.isArray(payload) ? null : payload?.categories || null;
+
   const settings = loadSettings();
   const detected = detector.detectAllGames(settings.customPaths || {});
   const installDir = detected.satisfactory.install.installDir;
 
-  const emit = (payload) => {
+  const emit = (p) => {
     if (mainWindow && !mainWindow.isDestroyed()) {
-      mainWindow.webContents.send('satisfactory:installProgress', payload);
+      mainWindow.webContents.send('satisfactory:installProgress', p);
     }
   };
 
@@ -391,18 +417,50 @@ ipcMain.handle('satisfactory:installModPack', async (_event, modRefs) => {
 
   emit({
     percent: 96,
-    step: 'Kopiere 17 eigene ContentLib Maschinen-Patches...',
-    log: '[GameForge] Kopiere 17 Rezept-Patches nach FactoryGame\\Configs\\ContentLib\\RecipePatches...'
+    step: 'Installiere eigene ContentLib Maschinen-Mod...',
+    log: '[GameForge] Schreibe Rezept-Patches nach FactoryGame\\Configs\\ContentLib\\RecipePatches...'
   });
-  const deploy = satisfactoryMod.deployToGame(installDir, true);
+  const deploy = satisfactoryMod.deployToGame(installDir, true, categories);
 
   emit({
     percent: 100,
-    step: 'Fertig! Alle Satisfactory-Mods sind eingerichtet.',
-    log: `[Fertig] ${deploy.deployed ? `${deploy.count} Maschinen-Patches aktiv in ${deploy.targetDir}` : deploy.reason}`
+    step: `Fertig! Alle Satisfactory-Mods & ${deploy.count || 0} Maschinen-Patches sind aktiv.`,
+    log: `[Fertig] ${deploy.deployed ? `${deploy.count} Patches aktiv in ${deploy.targetDir}` : deploy.reason}`
   });
 
   return { ...res, ownModDeploy: deploy };
+});
+
+ipcMain.handle('satisfactory:toggleOwnMod', (_event, { enabled, categories }) => {
+  const settings = loadSettings();
+  const detected = detector.detectAllGames(settings.customPaths || {});
+  return satisfactoryMod.deployToGame(detected.satisfactory.install.installDir, Boolean(enabled), categories);
+});
+
+ipcMain.handle('satisfactory:updateOwnMod', async (_event, categories) => {
+  const settings = loadSettings();
+  const detected = detector.detectAllGames(settings.customPaths || {});
+  const emit = (p) => {
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.webContents.send('satisfactory:installProgress', p);
+    }
+  };
+  return satisfactoryMod.updateOwnModFromGitHub(detected.satisfactory.install.installDir, categories, emit);
+});
+
+ipcMain.handle('satisfactory:setVanilla', async (_event, vanilla) => {
+  const settings = loadSettings();
+  const detected = detector.detectAllGames(settings.customPaths || {});
+  const installDir = detected.satisfactory.install.installDir;
+  const emit = (p) => {
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.webContents.send('satisfactory:installProgress', p);
+    }
+  };
+  if (vanilla) {
+    satisfactoryMod.deployToGame(installDir, false);
+  }
+  return ficsit.setVanillaMode(app.getPath('userData'), installDir, Boolean(vanilla), emit);
 });
 
 // GitHub Updater handlers

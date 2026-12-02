@@ -7,12 +7,11 @@ const { spawn } = require('child_process');
 const FICSIT_RELEASE_URL =
   'https://github.com/satisfactorymodding/ficsit-cli/releases/download/v0.7.1/ficsit_windows_amd64.exe';
 
-// Verified exact mod_reference IDs from https://api.ficsit.app/v2/query
 const RECOMMENDED_MODS = [
   {
     ref: 'ContentLib',
     name: 'ContentLib',
-    desc: 'Laedt unsere 17 eigenen GameForge-Rezept-Patches fuer normale Maschinen (0 Material & 0.1s Zeit)'
+    desc: 'Laedt unsere eigenen GameForge-Rezept-Patches fuer normale Maschinen (0 Material & 0.1s Zeit)'
   },
   {
     ref: 'UtilityMod',
@@ -33,6 +32,27 @@ function getBinPath(userDataDir) {
 function getFicsitConfigDir() {
   const appData = process.env.APPDATA || path.join(os.homedir(), 'AppData', 'Roaming');
   return path.join(appData, 'ficsit');
+}
+
+function normalizeWinPath(p) {
+  return path.resolve(String(p || '')).toLowerCase().replace(/[\\/]+$/, '');
+}
+
+function readJsonSafe(filePath) {
+  if (!fs.existsSync(filePath)) return null;
+  try {
+    return JSON.parse(fs.readFileSync(filePath, 'utf8').replace(/^\uFEFF/, ''));
+  } catch {
+    return null;
+  }
+}
+
+function findExistingInstallation(installDir) {
+  const cfgPath = path.join(getFicsitConfigDir(), 'installations.json');
+  const data = readJsonSafe(cfgPath);
+  if (!data || !Array.isArray(data.installations)) return null;
+  const target = normalizeWinPath(installDir);
+  return data.installations.find((inst) => normalizeWinPath(inst.path) === target) || null;
 }
 
 function downloadFile(url, destPath, onProgress = () => {}) {
@@ -95,7 +115,7 @@ function downloadFile(url, destPath, onProgress = () => {}) {
 async function ensureCli(userDataDir, emit = () => {}) {
   const binPath = getBinPath(userDataDir);
   if (fs.existsSync(binPath)) {
-    emit({ percent: 35, step: 'ficsit-cli bereits vorhanden.', log: `[OK] ficsit.exe gefunden: ${binPath}` });
+    emit({ percent: 30, step: 'ficsit-cli bereit.', log: `[OK] ficsit.exe vorhanden` });
     return binPath;
   }
 
@@ -103,7 +123,7 @@ async function ensureCli(userDataDir, emit = () => {}) {
   await downloadFile(FICSIT_RELEASE_URL, binPath, (pct, rec, tot) => {
     const mbRec = (rec / (1024 * 1024)).toFixed(1);
     const mbTot = (tot / (1024 * 1024)).toFixed(1);
-    const scaled = 5 + Math.floor(pct * 0.3); // 5% -> 35%
+    const scaled = 5 + Math.floor(pct * 0.25);
     emit({
       percent: scaled,
       step: `Lade ficsit-cli herunter (${mbRec} / ${mbTot} MB)...`,
@@ -111,7 +131,7 @@ async function ensureCli(userDataDir, emit = () => {}) {
     });
   });
 
-  emit({ percent: 35, step: 'ficsit-cli heruntergeladen.', log: `[OK] Gespeichert unter ${binPath}` });
+  emit({ percent: 30, step: 'ficsit-cli heruntergeladen.', log: `[OK] Gespeichert unter ${binPath}` });
   return binPath;
 }
 
@@ -143,58 +163,56 @@ function runCliStreaming(binPath, args, onLine = () => {}) {
   });
 }
 
-function writeFicsitProfile(modRefs) {
+// SMM-safe: preserves user's active profile & all other existing mods!
+function updateFicsitProfile(modRefs, profileName = 'Default', enabled = true) {
   const cfgDir = getFicsitConfigDir();
   fs.mkdirSync(cfgDir, { recursive: true });
   const profilesPath = path.join(cfgDir, 'profiles.json');
 
-  let data = {
-    profiles: {
-      Default: {
-        mods: {},
-        name: 'Default',
-        required_targets: null
-      }
-    },
-    selected_profile: 'Default',
+  let data = readJsonSafe(profilesPath) || {
+    profiles: {},
+    selected_profile: profileName,
     version: 0
   };
 
-  if (fs.existsSync(profilesPath)) {
-    try {
-      const parsed = JSON.parse(fs.readFileSync(profilesPath, 'utf8').replace(/^\uFEFF/, ''));
-      if (parsed && parsed.profiles) {
-        data = parsed;
-      }
-    } catch {
-      // recreate clean profiles.json
+  if (!data.profiles || typeof data.profiles !== 'object') {
+    data.profiles = {};
+  }
+  if (!data.profiles[profileName]) {
+    data.profiles[profileName] = { mods: {}, name: profileName, required_targets: null };
+  }
+  if (!data.profiles[profileName].mods || typeof data.profiles[profileName].mods !== 'object') {
+    data.profiles[profileName].mods = {};
+  }
+
+  // Always clean legacy invalid mod reference if present
+  delete data.profiles[profileName].mods.ItemDispenser;
+
+  for (const ref of modRefs) {
+    if (enabled) {
+      data.profiles[profileName].mods[ref] = { version: '>=0.0.0', enabled: true };
+    } else if (data.profiles[profileName].mods[ref]) {
+      data.profiles[profileName].mods[ref].enabled = false;
     }
   }
 
-  if (!data.profiles.Default) {
-    data.profiles.Default = { mods: {}, name: 'Default', required_targets: null };
+  if (!data.selected_profile) {
+    data.selected_profile = profileName;
   }
-  if (!data.profiles.Default.mods || typeof data.profiles.Default.mods !== 'object') {
-    data.profiles.Default.mods = {};
-  }
-
-  // Remove legacy invalid mod reference if present from older versions
-  delete data.profiles.Default.mods.ItemDispenser;
-
-  for (const ref of modRefs) {
-    data.profiles.Default.mods[ref] = { version: '>=0.0.0', enabled: true };
-  }
-  data.selected_profile = 'Default';
 
   fs.writeFileSync(profilesPath, JSON.stringify(data, null, 2), 'utf8');
-  return profilesPath;
+  return { profilesPath, profileName };
 }
 
-async function getStatus(userDataDir) {
+async function getStatus(userDataDir, installDir = null) {
   const binPath = getBinPath(userDataDir);
+  const existing = installDir ? findExistingInstallation(installDir) : null;
   return {
     cliInstalled: fs.existsSync(binPath),
     binPath,
+    registeredInFicsit: Boolean(existing),
+    activeProfile: existing?.profile || 'Default',
+    vanillaMode: Boolean(existing?.vanilla),
     recommendedMods: RECOMMENDED_MODS
   };
 }
@@ -205,6 +223,12 @@ async function installModPack(
   installDir = null,
   emit = () => {}
 ) {
+  if (!installDir || !fs.existsSync(installDir)) {
+    throw new Error(
+      'Satisfactory-Installationsordner wurde noch nicht gefunden. Bitte waehle oben ueber "Spiel-Ordner" deinen Satisfactory-Ordner aus.'
+    );
+  }
+
   const logs = [];
   const push = (payload) => {
     if (payload.log) logs.push(payload.log);
@@ -213,43 +237,52 @@ async function installModPack(
 
   const binPath = await ensureCli(userDataDir, push);
 
-  push({
-    percent: 45,
-    step: `Schreibe Mod-Profil (${modRefs.join(', ')})...`,
-    log: `[Profil] Aktiviere Mods: ${modRefs.join(', ')}`
-  });
-  const profilesPath = writeFicsitProfile(modRefs);
-  push({ percent: 50, step: 'Mod-Profil gespeichert.', log: `[OK] ${profilesPath}` });
+  // Detect if SMM or ficsit-cli already registered this Satisfactory installation
+  let existing = findExistingInstallation(installDir);
+  const activeProfile = existing?.profile || 'Default';
 
-  if (installDir && fs.existsSync(installDir)) {
+  if (existing) {
     push({
-      percent: 58,
-      step: 'Registriere Satisfactory-Installationsordner...',
-      log: `[Install] ficsit installation add "${installDir}"`
+      percent: 40,
+      step: `Bestehende Mod-Manager-Installation erkannt (Profil: ${activeProfile}).`,
+      log: `[SMM-Kompatibel] Installation bereits registriert (Profil: "${activeProfile}"). Andere Mods bleiben erhalten.`
     });
-    try {
-      await runCliStreaming(binPath, ['installation', 'add', installDir], (line) => {
-        push({ percent: 60, step: 'Satisfactory-Ordner registriert.', log: line });
-      });
-    } catch (err) {
-      // Already registered is fine
-      push({ percent: 60, step: 'Satisfactory-Ordner geprueft.', log: `[Info] ${err.message}` });
-    }
   } else {
-    throw new Error(
-      'Satisfactory-Installationsordner wurde noch nicht gefunden. Bitte waehle oben ueber "Spiel-Ordner" deinen Satisfactory-Ordner (mit FactoryGame.exe) aus.'
-    );
+    push({
+      percent: 40,
+      step: 'Registriere Satisfactory-Installationsordner...',
+      log: `[Install] Registriere "${installDir}"`
+    });
+    await runCliStreaming(binPath, ['installation', 'add', installDir], (line) => {
+      push({ percent: 45, step: 'Satisfactory-Ordner registriert.', log: line });
+    });
+    existing = findExistingInstallation(installDir);
   }
+
+  // Ensure vanilla mode is OFF so mods actually load
+  if (existing && existing.vanilla) {
+    push({ percent: 50, step: 'Deaktiviere Vanilla-Modus (aktiviere Mods)...', log: '[Mod-Modus] set-vanilla --off' });
+    await runCliStreaming(binPath, ['installation', 'set-vanilla', installDir, '--off'], (line) => {
+      push({ percent: 52, step: 'Mod-Modus aktiviert.', log: line });
+    });
+  }
+
+  push({
+    percent: 58,
+    step: `Aktualisiere Profil "${activeProfile}" (${modRefs.join(', ')})...`,
+    log: `[Profil] Aktiviere ${modRefs.join(', ')} in "${activeProfile}"`
+  });
+  updateFicsitProfile(modRefs, activeProfile, true);
 
   push({
     percent: 68,
     step: 'Lade SML + Mods von ficsit.app herunter & installiere...',
-    log: '[Apply] Starte ficsit apply (laedt SML, ContentLib, UtilityMod, EasyCheat)...'
+    log: '[Apply] Starte ficsit apply...'
   });
 
   await runCliStreaming(binPath, ['apply'], (line) => {
     push({
-      percent: 82,
+      percent: 84,
       step: 'Installiere Mods in FactoryGame\\Mods...',
       log: line
     });
@@ -263,14 +296,56 @@ async function installModPack(
 
   return {
     success: true,
+    profile: activeProfile,
     mods: modRefs,
     logs
   };
+}
+
+// Cleanly switches Satisfactory back to 100% Vanilla without breaking existing SMM profiles
+async function setVanillaMode(userDataDir, installDir, vanilla = true, emit = () => {}) {
+  if (!installDir || !fs.existsSync(installDir)) {
+    return { vanilla, skipped: true, reason: 'Kein Satisfactory-Ordner gefunden.' };
+  }
+
+  const binPath = await ensureCli(userDataDir, emit);
+  const existing = findExistingInstallation(installDir);
+
+  if (!existing) {
+    return { vanilla, skipped: true, reason: 'Keine Mod-Installation registriert (bereits Vanilla).' };
+  }
+
+  const args = vanilla
+    ? ['installation', 'set-vanilla', installDir]
+    : ['installation', 'set-vanilla', installDir, '--off'];
+
+  emit({
+    percent: 40,
+    step: vanilla ? 'Schalte auf 100% Vanilla-Modus um...' : 'Aktiviere Mod-Modus wieder...',
+    log: `[Vanilla] ficsit ${args.join(' ')}`
+  });
+
+  await runCliStreaming(binPath, args, (line) => {
+    emit({ percent: 60, step: 'Wende Status an...', log: line });
+  });
+
+  await runCliStreaming(binPath, ['apply'], (line) => {
+    emit({ percent: 85, step: vanilla ? 'Entferne aktive Mods sauber...' : 'Stelle Mods wieder her...', log: line });
+  });
+
+  emit({
+    percent: 100,
+    step: vanilla ? 'Satisfactory ist jetzt wieder 100% Vanilla!' : 'Satisfactory Mods sind wieder aktiv!',
+    log: `[OK] Status: ${vanilla ? 'Vanilla (alle Mods aus)' : 'Mods aktiv'}`
+  });
+
+  return { vanilla, success: true };
 }
 
 module.exports = {
   RECOMMENDED_MODS,
   getStatus,
   ensureCli,
-  installModPack
+  installModPack,
+  setVanillaMode
 };

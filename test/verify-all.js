@@ -1,0 +1,131 @@
+const assert = require('assert');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+
+const detector = require('../services/detector');
+const sfMod = require('../services/satisfactory-mod');
+const ficsit = require('../services/ficsit');
+const factorio = require('../services/factorio');
+const rimworld = require('../services/rimworld');
+const updater = require('../services/updater');
+
+async function run() {
+  console.log('=== 1. Generate & Validate 38 Satisfactory Repo Mod Files + Manifest ===');
+  const gen = sfMod.generateRepoModFiles();
+  assert.strictEqual(gen.count, 38, 'Expected 38 Satisfactory recipes');
+  for (const r of sfMod.MACHINE_RECIPES) {
+    const raw = fs.readFileSync(path.join(gen.dir, r.file), 'utf8');
+    const lines = raw.split(/\r?\n/);
+    assert.ok(lines[0].startsWith('//Game/FactoryGame/Recipes/'), `Invalid target line in ${r.file}`);
+    const parsed = JSON.parse(lines.slice(1).join('\n'));
+    assert.strictEqual(parsed.ClearIngredients, true);
+    assert.strictEqual(parsed.ManufacturingDuration, 0.1);
+    assert.strictEqual(parsed.Products[0].Item, r.product);
+  }
+  console.log(`PASS: All ${gen.count} ContentLib RecipePatches + manifest.json valid.`);
+
+  console.log('\n=== 2. Game Detection ===');
+  const detected = detector.detectAllGames();
+  assert.strictEqual(detected.satisfactory.install.found, true, 'Satisfactory should be detected');
+  assert.strictEqual(detected.factorio.install.found, true, 'Factorio should be detected');
+  const sfInstallDir = detected.satisfactory.install.installDir;
+  console.log(`PASS: Satisfactory detected at ${sfInstallDir}`);
+
+  console.log('\n=== 3. Satisfactory SMM-Safe Mod Install, Category Toggle & Clean Vanilla Restore ===');
+  const userData = path.join(process.env.APPDATA, 'gameforge-companion');
+
+  // Test partial categories (smelter=5 + constructor=13 => 18)
+  const partial = sfMod.deployToGame(sfInstallDir, true, {
+    smelter: true,
+    constructor: true,
+    assembler: false,
+    manufacturer: false,
+    refinery: false,
+    spaceElevator: false
+  });
+  assert.strictEqual(partial.count, 18, `Expected 18 partial patches, got ${partial.count}`);
+  console.log('PASS: Partial category toggle wrote exactly 18 patches.');
+
+  // Test clean Vanilla mode (everything OFF)
+  sfMod.deployToGame(sfInstallDir, false);
+  const afterOff = sfMod.getInstalledStatus(sfInstallDir);
+  assert.strictEqual(afterOff.activeCount, 0, 'Expected 0 patches when disabled');
+  await ficsit.setVanillaMode(userData, sfInstallDir, true, () => {});
+  const ficsitVanillaStatus = await ficsit.getStatus(userData, sfInstallDir);
+  assert.strictEqual(ficsitVanillaStatus.vanillaMode, true, 'Expected vanillaMode=true');
+  console.log('PASS: Clean Vanilla Restore verified (0 patches, ficsit vanillaMode=true).');
+
+  // Test re-enabling WITH ALREADY-REGISTERED ficsit/SMM installation
+  await ficsit.installModPack(userData, ['ContentLib', 'UtilityMod', 'EasyCheat'], sfInstallDir, () => {});
+  const fullDeploy = sfMod.deployToGame(sfInstallDir, true);
+  assert.strictEqual(fullDeploy.count, 38, 'Expected all 38 patches active');
+  const modsDir = path.join(sfInstallDir, 'FactoryGame', 'Mods');
+  for (const modFolder of ['SML', 'ContentLib', 'UtilityMod', 'EasyCheat']) {
+    assert.ok(fs.existsSync(path.join(modsDir, modFolder)), `Missing ${modFolder} in FactoryGame\\Mods`);
+  }
+  const ficsitActiveStatus = await ficsit.getStatus(userData, sfInstallDir);
+  assert.strictEqual(ficsitActiveStatus.vanillaMode, false, 'Expected vanillaMode=false after install');
+  console.log('PASS: SMM-safe re-enable verified (SML, ContentLib, UtilityMod, EasyCheat + 38 patches active).');
+
+  console.log('\n=== 4. Factorio Own Mod Install & Clean Vanilla Uninstall ===');
+  const facTmp = fs.mkdtempSync(path.join(os.tmpdir(), 'gf-fac-'));
+  try {
+    const facInstalled = factorio.installOrUpdateMod(facTmp, {
+      godMode: true,
+      infiniteMachines: true,
+      fillAllChests: true,
+      runSpeedMultiplier: 3
+    });
+    assert.strictEqual(facInstalled.installed, true);
+    assert.ok(fs.existsSync(path.join(facInstalled.modDir, 'data-final-fixes.lua')));
+    assert.ok(fs.existsSync(path.join(facInstalled.modDir, 'control.lua')));
+
+    const facRemoved = factorio.uninstallMod(facTmp);
+    assert.strictEqual(facRemoved.installed, false);
+    const modList = JSON.parse(fs.readFileSync(path.join(facTmp, 'mod-list.json'), 'utf8'));
+    const entry = modList.mods.find((m) => m.name === 'GameForgeCompanion');
+    assert.strictEqual(entry.enabled, false);
+    console.log('PASS: Factorio mod install & clean Vanilla uninstall verified.');
+  } finally {
+    fs.rmSync(facTmp, { recursive: true, force: true });
+  }
+
+  console.log('\n=== 5. RimWorld Own Mod Install & Clean Vanilla Uninstall ===');
+  const rwTmp = fs.mkdtempSync(path.join(os.tmpdir(), 'gf-rw-'));
+  try {
+    const rwMods = path.join(rwTmp, 'Mods');
+    const rwCfg = path.join(rwTmp, 'Config');
+    fs.mkdirSync(rwCfg, { recursive: true });
+    fs.writeFileSync(
+      path.join(rwCfg, 'ModsConfig.xml'),
+      '<?xml version="1.0" encoding="utf-8"?>\n<ModsConfigData>\n  <activeMods>\n    <li>ludeon.rimworld</li>\n  </activeMods>\n</ModsConfigData>\n',
+      'utf8'
+    );
+
+    const rwInst = rimworld.installRimworldMod(rwMods, rwCfg, { bigStacks: true, instantCraft: true });
+    assert.strictEqual(rwInst.installed, true);
+    assert.strictEqual(rwInst.enabledInConfig, true);
+
+    const rwRem = rimworld.uninstallRimworldMod(rwMods, rwCfg);
+    assert.strictEqual(rwRem.installed, false);
+    assert.strictEqual(rwRem.enabledInConfig, false);
+    console.log('PASS: RimWorld mod install & clean Vanilla uninstall verified.');
+  } finally {
+    fs.rmSync(rwTmp, { recursive: true, force: true });
+  }
+
+  console.log('\n=== 6. Standalone HTTPS App Updater (No Git) ===');
+  const upd = await updater.checkForUpdates();
+  assert.strictEqual(upd.configured, true);
+  assert.strictEqual(upd.version, '2.0.0');
+  assert.ok(upd.remoteVersion, 'Should fetch remote release version via HTTPS');
+  console.log(`PASS: Standalone HTTPS updater works (local v${upd.version}, remote v${upd.remoteVersion}).`);
+
+  console.log('\nALL TESTS PASSED 100%!');
+}
+
+run().catch((err) => {
+  console.error('\nTEST FAILED:', err);
+  process.exit(1);
+});
