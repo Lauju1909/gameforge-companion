@@ -469,9 +469,9 @@ function renderRecipeAccordion() {
   }
 
   if (summaryEl) {
-    summaryEl.innerHTML = `<strong>${totalEnabled} von ${recipes.length} Rezepten aktiv</strong> &bull; Standard-Tempo: <strong>${formatRate(globalRate)}</strong>${
+    summaryEl.innerHTML = `<strong>${totalEnabled} von ${recipes.length} Rezepten mit Turbo aktiv</strong> &bull; Turbo-Tempo: <strong>${formatRate(globalRate)}</strong>${
       totalCustom > 0 ? ` &bull; <strong>${totalCustom} einzeln angepasst</strong>` : ''
-    }`;
+    }${totalEnabled === 0 ? ' &bull; <strong>Alle Maschinen auf Satisfactory Spiel-Standard</strong>' : ''}`;
   }
   if (resetAllBtn) {
     resetAllBtn.style.display = totalCustom > 0 ? 'inline-flex' : 'none';
@@ -532,16 +532,29 @@ function renderRecipeAccordion() {
         <span class="cat-chevron">&#9654;</span>
         <div>
           <div class="cat-title">${meta.title}</div>
-          <div class="cat-meta">${meta.desc} &bull; <strong>${catActiveCount}/${catRecipes.length} aktiv</strong> &bull; Standard: ${formatRate(globalRate)}${
-            catCustomCount > 0 ? ` &bull; ${catCustomCount} angepasst` : ''
-          }</div>
+          <div class="cat-meta">${meta.desc} &bull; <strong>${catActiveCount}/${catRecipes.length} mit Turbo</strong> &bull; ${
+            catActiveCount > 0 ? `Turbo: ${formatRate(globalRate)}` : 'Satisfactory Spiel-Standard'
+          }${catCustomCount > 0 ? ` &bull; ${catCustomCount} angepasst` : ''}</div>
         </div>
       </div>
       <div class="cat-accordion-right">
+        <button type="button" class="btn btn-ghost btn-sm sf-cat-default-btn" title="Diese Kategorie auf normales Satisfactory-Originaltempo zuruecksetzen">Spiel-Standard</button>
         <span class="pill">${isOpen ? 'Zuklappen' : 'Aufklappen'} (${visibleRecipes.length})</span>
         <input type="checkbox" class="toggle sf-cat-toggle" data-cat="${meta.key}" ${catEnabledDefault ? 'checked' : ''} aria-label="${meta.title} komplett umschalten" />
       </div>
     `;
+
+    const catDefaultBtn = headerEl.querySelector('.sf-cat-default-btn');
+    catDefaultBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      appSettings.satisfactory.categories[meta.key] = false;
+      for (const r of catRecipes) {
+        delete appSettings.satisfactory.recipeOverrides[r.id];
+      }
+      persistSatisfactorySettings(true);
+      renderRecipeAccordion();
+      showToast(`${meta.title}: auf Satisfactory Spiel-Standard zurueckgesetzt!`, 'info');
+    });
 
     const catToggle = headerEl.querySelector('.sf-cat-toggle');
     catToggle.addEventListener('click', (e) => e.stopPropagation());
@@ -594,7 +607,7 @@ function renderRecipeAccordion() {
               ${r.isAlternate ? '<span class="recipe-alt-badge">Alternativ</span>' : ''}
             </div>
             ${r.ingredientsText || r.productsText ? `<div class="recipe-item-sub" style="color:#cbd5e1;"><strong>Rezept:</strong> ${r.ingredientsText || '?'} &rarr; ${r.productsText || r.name}</div>` : ''}
-            <div class="recipe-item-sub">${r.machine} &bull; Normal: ${r.baseRatePerMin} ${r.unit} &bull; Eingestellt: <strong>${isOn ? formatRate(effectiveRate) : 'Normal (Aus)'}</strong></div>
+            <div class="recipe-item-sub">${r.machine} &bull; Spiel-Standard: ${r.baseRatePerMin} ${r.unit} &bull; Aktiv: <strong>${isOn ? formatRate(effectiveRate) : 'Spiel-Standard (Normal)'}</strong></div>
           </div>
           <div class="recipe-item-controls">
             <input type="number" class="recipe-rate-input" min="10" max="60000" step="1" value="${customRate}" placeholder="${globalRate}" aria-label="Tempo pro Minute fuer ${r.name}" title="Eigene Zahl (10 bis 60.000) oder leer fuer Standard (${formatRate(globalRate)})" />
@@ -1068,10 +1081,8 @@ document.getElementById('sf-collapse-all-cats').addEventListener('click', () => 
   renderRecipeAccordion();
 });
 
-document.getElementById('sf-reset-all-defaults').addEventListener('click', () => {
-  appSettings.satisfactory.targetRatePerMin = 10000;
-  appSettings.satisfactory.mode = 'rate';
-  for (const m of SF_CATEGORY_META) appSettings.satisfactory.categories[m.key] = true;
+function resetAllToGameDefault() {
+  for (const m of SF_CATEGORY_META) appSettings.satisfactory.categories[m.key] = false;
   appSettings.satisfactory.recipeOverrides = {};
   const inp = document.getElementById('sf-recipe-search');
   if (inp) inp.value = '';
@@ -1080,8 +1091,11 @@ document.getElementById('sf-reset-all-defaults').addEventListener('click', () =>
   collapsedDuringSearch.clear();
   persistSatisfactorySettings(true);
   renderRecipeAccordion();
-  showToast('Alles auf Standard zurueckgesetzt (10.000 / Min, alle 291 Rezepte aktiv)!', 'success');
-});
+  showToast('Alle 291 Rezepte auf Satisfactory Spiel-Standard (Original-Tempo) geschaltet!', 'success');
+}
+
+document.getElementById('sf-reset-all-defaults').addEventListener('click', resetAllToGameDefault);
+document.getElementById('sf-rate-game-default').addEventListener('click', resetAllToGameDefault);
 
 document.getElementById('sf-reset-recipe-overrides').addEventListener('click', () => {
   appSettings.satisfactory.recipeOverrides = {};
