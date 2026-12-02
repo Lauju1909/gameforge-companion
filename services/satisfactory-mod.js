@@ -139,7 +139,6 @@ function getTargetPatchDir(installDir) {
 }
 
 function deployToGame(installDir, enabled = true) {
-  generateRepoModFiles();
   const targetDir = getTargetPatchDir(installDir);
   if (!targetDir) {
     return { deployed: false, reason: 'Satisfactory-Installationsordner noch nicht erkannt.' };
