@@ -178,6 +178,9 @@ function writeFicsitProfile(modRefs) {
     data.profiles.Default.mods = {};
   }
 
+  // Remove legacy invalid mod reference if present from older versions
+  delete data.profiles.Default.mods.ItemDispenser;
+
   for (const ref of modRefs) {
     data.profiles.Default.mods[ref] = { version: '>=0.0.0', enabled: true };
   }
