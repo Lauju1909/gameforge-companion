@@ -135,10 +135,11 @@
         </div>
 
         <!-- Clean Sub-Navigation for Satisfactory -->
-        <div class="subtab-bar">
-          <button class="subtab active" data-sftab="trainer">Trainer &amp; Hotkeys</button>
-          <button class="subtab" data-sftab="ownmod">Eigene Maschinen-Mod (38 Rezepte)</button>
-          <button class="subtab" data-sftab="saves">Item-Spawner &amp; Savegames</button>
+        <div class="subtab-bar" role="tablist" aria-label="Satisfactory Bereiche">
+          <button class="subtab active" role="tab" aria-selected="true" data-sftab="trainer">Trainer &amp; Hotkeys</button>
+          <button class="subtab" role="tab" aria-selected="false" data-sftab="ownmod">Eigene Maschinen-Mod (38 Rezepte)</button>
+          <button class="subtab" role="tab" aria-selected="false" data-sftab="saves">Item-Spawner &amp; Savegames</button>
+          <button class="subtab" role="tab" aria-selected="false" data-sftab="guide">Anleitung &amp; Hilfe</button>
         </div>
 
         <!-- Subtab 1: Trainer & Hotkeys -->
@@ -332,6 +333,64 @@
               <div class="save-list" id="sf-saves-list" style="max-height: 220px;">
                 <div class="empty-state">Noch keine Satisfactory-Savegames gefunden.</div>
               </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Subtab 4: Schritt-fuer-Schritt Anleitung -->
+        <div class="subtab-pane" id="sftab-guide">
+          <div class="card">
+            <div class="card-header">
+              <h2>Schritt-fuer-Schritt Anleitung (Satisfactory)</h2>
+              <span class="pill">Einfach erklaert</span>
+            </div>
+
+            <div class="trainer-list">
+              <div class="trainer-row" style="cursor:default;">
+                <div class="trainer-meta">
+                  <span class="hotkey">1</span>
+                  <div>
+                    <div class="trainer-name">Einmalig: „Alle Satisfactory-Mods einrichten“ klicken</div>
+                    <div class="trainer-desc">Laedt automatisch SML, ContentLib, Pak Utility Mod, EasyCheat und deine 38 eigenen Maschinen-Rezepte in den richtigen Satisfactory-Ordner. Falls dein Spiel nicht auf C: liegt, vorher einmal auf „Spiel-Ordner“ klicken.</div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="trainer-row" style="cursor:default;">
+                <div class="trainer-meta">
+                  <span class="hotkey">2</span>
+                  <div>
+                    <div class="trainer-name">Optionen einschalten &amp; „Mit Optionen starten“ klicken</div>
+                    <div class="trainer-desc">Waehle unter „Trainer &amp; Hotkeys“ und „Eigene Maschinen-Mod“ aus, was aktiv sein soll, und starte Satisfactory direkt ueber diese App.</div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="trainer-row" style="cursor:default;">
+                <div class="trainer-meta">
+                  <span class="hotkey">3</span>
+                  <div>
+                    <div class="trainer-name">Im Spiel jederzeit mit Alt + F1 bis Alt + F6 umschalten</div>
+                    <div class="trainer-desc">Alt+F1 = Kostenlos bauen (!nocost) &bull; Alt+F2 = Items geben (!giveall) &bull; Alt+F3 = God-Mode (!god) &bull; Alt+4 = Kein Fallschaden (!nofalldamage) &bull; Alt+F5 = Eigene Maschinen-Mod AN/AUS &bull; Alt+F6 = Fliegen (!fly). Hoher Ton = AN, tiefer Ton = AUS.</div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="trainer-row" style="cursor:default;">
+                <div class="trainer-meta">
+                  <span class="hotkey">4</span>
+                  <div>
+                    <div class="trainer-name">Zurueck zum normalen Spiel: „Vanilla (Alles aus)“</div>
+                    <div class="trainer-desc">Entfernt alle 38 Maschinen-Patches und schaltet alle Mods sauber ab. Deine Spielstaende bleiben zu 100% heil und laufen danach wieder komplett normal!</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="info-box">
+              <div class="info-title">Aktive Mod-Ordner auf diesem PC</div>
+              <div style="margin-top:4px;">Mods-Ordner: <code id="sf-guide-mods-path">Wird geladen...</code></div>
+              <div style="margin-top:4px;">Eigene Patches: <code id="sf-guide-patches-path">Wird geladen...</code></div>
             </div>
           </div>
         </div>

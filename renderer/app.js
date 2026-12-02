@@ -283,6 +283,15 @@ async function loadSatisfactory() {
     ? `Aktiv (${own.activeCount}/${own.totalCount} Rezepte, v${own.version})`
     : `Aus (0/${own.totalCount} Rezepte)`;
 
+  const guideModsEl = document.getElementById('sf-guide-mods-path');
+  const guidePatchesEl = document.getElementById('sf-guide-patches-path');
+  if (guideModsEl) {
+    guideModsEl.textContent = data.modLoader?.modsDir || 'Noch kein Spiel-Ordner ausgewaehlt';
+  }
+  if (guidePatchesEl) {
+    guidePatchesEl.textContent = own.targetDir || 'Noch kein Spiel-Ordner ausgewaehlt';
+  }
+
   const p = data.profile?.options || data.profile || {};
   document.getElementById('sf-unlimitedItems').checked = Boolean(p.unlimitedItems);
   document.getElementById('sf-fillAllContainers').checked = Boolean(p.fillAllContainers);
