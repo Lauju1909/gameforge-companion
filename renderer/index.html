@@ -317,11 +317,17 @@
               </div>
 
               <div class="form-group">
-                <label for="sf-byproduct-mode">Abfallprodukt / Nebenprodukt (z. B. Schweroelrueckstand, Polymerharz)</label>
+                <label for="sf-byproduct-mode">Standard fuer Abfallprodukt / Nebenprodukt (auch bei jedem Rezept einzeln einstellbar)</label>
                 <select id="sf-byproduct-mode" class="select-input">
-                  <option value="normal" selected>Normal (wie im Spiel)</option>
-                  <option value="low">Wenig Abfallprodukt (nur 1 Stueck / 0,1 m&sup3;)</option>
-                  <option value="none">Kein Abfallprodukt (Abfall komplett entfernen!)</option>
+                  <option value="none">Kein Abfallprodukt (0% &ndash; komplett entfernen)</option>
+                  <option value="pct:-75">-75% weniger Abfallprodukt</option>
+                  <option value="pct:-50">-50% weniger Abfallprodukt</option>
+                  <option value="pct:-25">-25% weniger Abfallprodukt</option>
+                  <option value="normal" selected>Normal (Standard wie im Spiel)</option>
+                  <option value="pct:25">+25% mehr Abfallprodukt</option>
+                  <option value="pct:50">+50% mehr Abfallprodukt</option>
+                  <option value="pct:75">+75% mehr Abfallprodukt</option>
+                  <option value="pct:100">+100% mehr Abfallprodukt (doppelt)</option>
                 </select>
               </div>
             </div>

@@ -489,6 +489,17 @@ function loadAllRecipesFromGameDocs(installDir, forceRefresh = false) {
 
       const ingredientsText = ingredients.length ? formatParts(ingredients) : 'Nur Strom (0 Material)';
       const productsText = formatParts(products);
+      let byproduct = null;
+      if (products.length > 1) {
+        const bp = products[1];
+        const bpIsFluid = bp.Amount >= 1000;
+        byproduct = {
+          name: itemNames.get(bp.Item) || bp.Item.replace(/^Desc_/, '').replace(/_C$/, ''),
+          isFluid: bpIsFluid,
+          unit: bpIsFluid ? 'm\u00b3/Min' : 'Stueck/Min',
+          baseAmount: bpIsFluid ? bp.Amount / 1000 : bp.Amount
+        };
+      }
 
       list.push({
         id: safeName,
@@ -500,6 +511,7 @@ function loadAllRecipesFromGameDocs(installDir, forceRefresh = false) {
         unit: isFluid ? 'm\u00b3/Min' : 'Stueck/Min',
         ingredientsText,
         productsText,
+        byproduct,
         file: `GameForge_Patch_All_${safeName}.json`,
         target,
         ingredients,
@@ -542,7 +554,8 @@ function getRecipeCatalog(installDir) {
           baseProductAmount,
           unit: r.unit,
           ingredientsText: r.ingredientsText,
-          productsText: r.productsText
+          productsText: r.productsText,
+          byproduct: r.byproduct || null
         };
       })
     };
@@ -577,7 +590,13 @@ function computeCycleForRate(targetPerMin, baseProductAmount = 1) {
   return { outputAmount, duration, rate, baseAmt, changedAmount };
 }
 
-function buildDynamicRecipePatch(recipe, mode = 'rate', targetPerMin = 10000, byproductMode = 'normal') {
+function buildDynamicRecipePatch(
+  recipe,
+  mode = 'rate',
+  targetPerMin = 10000,
+  byproductMode = 'normal',
+  recipeOverride = null
+) {
   const mainProd = recipe.products[0] || { Amount: 1 };
   const mainIsFluid = mainProd.Amount >= 1000;
   const baseUnits = mainIsFluid ? Math.max(1, Math.round(mainProd.Amount / 1000)) : Math.max(1, mainProd.Amount);
@@ -602,10 +621,39 @@ function buildDynamicRecipePatch(recipe, mode = 'rate', targetPerMin = 10000, by
   }
 
   const hasByproduct = recipe.products.length > 1;
-  const modifyByproduct = hasByproduct && (byproductMode === 'low' || byproductMode === 'none');
+  const ov = recipeOverride && typeof recipeOverride === 'object' ? recipeOverride : {};
+  const hasCustomBpRate = typeof ov.byproductRatePerMin === 'number' && ov.byproductRatePerMin >= 0;
+  const hasCustomBpPct = typeof ov.byproductPct === 'number';
 
-  // Rewrite Products when outputAmount scales above native amount OR when user chose low/no byproducts
-  if (changedAmount || modifyByproduct) {
+  // Resolve effective byproduct setting: per-recipe custom rate > per-recipe % > global byproductMode
+  let bpAction = 'normal';
+  let bpFactor = 1;
+  if (hasByproduct) {
+    if (hasCustomBpRate) {
+      bpAction = ov.byproductRatePerMin === 0 ? 'none' : 'rate';
+    } else if (hasCustomBpPct) {
+      if (ov.byproductPct <= -100) {
+        bpAction = 'none';
+      } else if (ov.byproductPct !== 0) {
+        bpAction = 'pct';
+        bpFactor = Math.max(0.01, (100 + ov.byproductPct) / 100);
+      }
+    } else if (byproductMode === 'none') {
+      bpAction = 'none';
+    } else if (byproductMode === 'low') {
+      bpAction = 'low';
+    } else if (typeof byproductMode === 'string' && /^pct:(-?\d+)$/.test(byproductMode)) {
+      const pct = parseInt(byproductMode.split(':')[1], 10);
+      if (pct <= -100) bpAction = 'none';
+      else if (pct !== 0) {
+        bpAction = 'pct';
+        bpFactor = Math.max(0.01, (100 + pct) / 100);
+      }
+    }
+  }
+
+  // Rewrite Products when outputAmount scales above native amount OR when byproduct is modified
+  if (changedAmount || (hasByproduct && bpAction !== 'normal')) {
     json.ClearProducts = true;
     const primaryEntry = {
       Item: mainProd.FullPath || mainProd.Item,
@@ -614,20 +662,33 @@ function buildDynamicRecipePatch(recipe, mode = 'rate', targetPerMin = 10000, by
         : outputAmount
     };
 
-    if (byproductMode === 'none' && hasByproduct) {
+    if (bpAction === 'none' && hasByproduct) {
       json.Products = [primaryEntry];
     } else {
+      const scaleRatio = outputAmount / baseUnits;
       json.Products = recipe.products.map((prod, idx) => {
         if (idx === 0) return primaryEntry;
-        if (byproductMode === 'low') {
-          return {
-            Item: prod.FullPath || prod.Item,
-            Amount: prod.Amount >= 1000 ? 100 : 1
-          };
+        const isFl = prod.Amount >= 1000;
+        let amt;
+        if (bpAction === 'low') {
+          amt = isFl ? 100 : 1;
+        } else if (bpAction === 'rate') {
+          const wanted = Number(ov.byproductRatePerMin);
+          amt = isFl
+            ? Math.max(10, Math.min(50000, Math.round(((wanted * duration) / 60) * 1000)))
+            : Math.max(1, Math.min(50, Math.round((wanted * duration) / 60)));
+        } else if (bpAction === 'pct') {
+          amt = isFl
+            ? Math.max(10, Math.min(50000, Math.round(prod.Amount * scaleRatio * bpFactor)))
+            : Math.max(1, Math.min(50, Math.round(prod.Amount * scaleRatio * bpFactor)));
+        } else {
+          amt = isFl
+            ? Math.min(Math.round(prod.Amount * scaleRatio), 50000)
+            : Math.min(Math.round(prod.Amount * scaleRatio), 50);
         }
         return {
           Item: prod.FullPath || prod.Item,
-          Amount: prod.Amount >= 1000 ? Math.min(prod.Amount, 50000) : Math.min(prod.Amount, 50)
+          Amount: amt
         };
       });
     }
@@ -672,14 +733,15 @@ function deployToGame(
       if (!isEnabled) continue;
 
       const hasCustomRate = ov && Number(ov.ratePerMin) > 0;
+      const hasCustomBp = ov && (typeof ov.byproductPct === 'number' || typeof ov.byproductRatePerMin === 'number');
       const effectiveRate = hasCustomRate
         ? Math.max(10, Math.min(60000, Number(ov.ratePerMin)))
         : globalRate;
-      if (hasCustomRate || (ov && typeof ov.enabled === 'boolean')) customCount += 1;
+      if (hasCustomRate || hasCustomBp || (ov && typeof ov.enabled === 'boolean')) customCount += 1;
 
       fs.writeFileSync(
         path.join(targetDir, r.file),
-        buildDynamicRecipePatch(r, mode, effectiveRate, byproductMode),
+        buildDynamicRecipePatch(r, mode, effectiveRate, byproductMode, ov),
         'utf8'
       );
       written += 1;

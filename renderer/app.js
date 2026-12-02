@@ -370,6 +370,51 @@ function formatRate(val) {
   return `${Math.round(Number(val) || 0).toLocaleString('de-DE')} / Min`;
 }
 
+const BYPRODUCT_PRESETS = [
+  { label: 'Kein', pct: -100 },
+  { label: '-75%', pct: -75 },
+  { label: '-50%', pct: -50 },
+  { label: '-25%', pct: -25 },
+  { label: 'Normal', pct: 0 },
+  { label: '+25%', pct: 25 },
+  { label: '+50%', pct: 50 },
+  { label: '+75%', pct: 75 },
+  { label: '+100%', pct: 100 }
+];
+
+function computeByproductLiveRate(recipe, cycle, globalBpMode, ov = {}) {
+  const bp = recipe.byproduct;
+  if (!bp) return null;
+  const baseProdAmt = Math.max(1, recipe.baseProductAmount || 1);
+  const scaleRatio = cycle.outputAmount / baseProdAmt;
+  const normalPerMin = ((bp.baseAmount * scaleRatio) * 60) / cycle.duration;
+
+  if (typeof ov.byproductRatePerMin === 'number' && ov.byproductRatePerMin >= 0) {
+    return {
+      rate: Math.round(ov.byproductRatePerMin * 10) / 10,
+      modeLabel: ov.byproductRatePerMin === 0 ? 'Kein Abfallprodukt' : 'Eigener Wert',
+      activePct: ov.byproductRatePerMin === 0 ? -100 : null
+    };
+  }
+
+  let effectivePct = 0;
+  if (typeof ov.byproductPct === 'number') {
+    effectivePct = ov.byproductPct;
+  } else if (globalBpMode === 'none') {
+    effectivePct = -100;
+  } else if (typeof globalBpMode === 'string' && /^pct:(-?\d+)$/.test(globalBpMode)) {
+    effectivePct = parseInt(globalBpMode.split(':')[1], 10);
+  }
+
+  if (effectivePct <= -100) {
+    return { rate: 0, modeLabel: 'Kein Abfallprodukt', activePct: -100 };
+  }
+  const factor = Math.max(0, (100 + effectivePct) / 100);
+  const rate = Math.round(normalPerMin * factor * 10) / 10;
+  const label = effectivePct === 0 ? 'Normal' : `${effectivePct > 0 ? '+' : ''}${effectivePct}%`;
+  return { rate, modeLabel: label, activePct: effectivePct };
+}
+
 function computeCyclePreview(targetPerMin, baseProductAmount = 1) {
   const rate = Math.max(10, Math.min(60000, Number(targetPerMin) || 10000));
   const baseAmt = Math.max(1, Math.round(Number(baseProductAmount) || 1));
@@ -613,7 +658,8 @@ function renderRecipeAccordion() {
         const ov = overrides[r.id] || {};
         const isOn = typeof ov.enabled === 'boolean' ? ov.enabled : catEnabledDefault;
         const customRate = Number(ov.ratePerMin) > 0 ? Number(ov.ratePerMin) : '';
-        const isCustom = typeof ov.enabled === 'boolean' || customRate !== '';
+        const hasCustomBp = typeof ov.byproductPct === 'number' || typeof ov.byproductRatePerMin === 'number';
+        const isCustom = typeof ov.enabled === 'boolean' || customRate !== '' || hasCustomBp;
         const effectiveRate = customRate || globalRate;
 
         const cycle = computeCyclePreview(effectiveRate, r.baseProductAmount || 1);
@@ -621,6 +667,33 @@ function renderRecipeAccordion() {
         const activeText = isOn
           ? `${formatRate(effectiveRate)} (${cycle.outputAmount} Stueck alle ${durStr} s)`
           : 'Spiel-Standard (Normal)';
+
+        const bpLive = r.byproduct
+          ? computeByproductLiveRate(r, cycle, sf.byproductMode || 'normal', ov)
+          : null;
+        const customBpInputVal =
+          typeof ov.byproductRatePerMin === 'number' && ov.byproductRatePerMin >= 0 ? ov.byproductRatePerMin : '';
+        const bpHtml = r.byproduct
+          ? `
+            <div class="recipe-byproduct-bar">
+              <div class="recipe-byproduct-live">
+                Abfallprodukt (<strong>${r.byproduct.name}</strong>): <strong>${
+                  isOn
+                    ? `${bpLive.rate.toLocaleString('de-DE')} ${r.byproduct.unit} (${bpLive.modeLabel})`
+                    : `${Math.round(((r.byproduct.baseAmount * r.baseRatePerMin) / Math.max(1, r.baseProductAmount || 1)) * 10) / 10} ${r.byproduct.unit} (Spiel-Standard)`
+                }</strong>
+              </div>
+              <div class="recipe-byproduct-controls">
+                ${BYPRODUCT_PRESETS.map(
+                  (p) =>
+                    `<button type="button" class="bp-preset-btn${bpLive.activePct === p.pct ? ' active' : ''}" data-bp-pct="${p.pct}">${p.label}</button>`
+                ).join('')}
+                <input type="number" class="bp-rate-input" min="0" max="60000" step="1" value="${customBpInputVal}" placeholder="Eigene..." title="Eigene Menge pro Minute fuer ${r.byproduct.name} eingeben" aria-label="Eigene Menge pro Minute fuer Abfallprodukt ${r.byproduct.name}" />
+                <span style="font-size:11px;color:var(--text-muted);">${r.byproduct.unit}</span>
+              </div>
+            </div>
+          `
+          : '';
 
         const rowEl = document.createElement('div');
         rowEl.className = `recipe-item-row${isCustom ? ' is-custom' : ''}${!isOn ? ' is-disabled' : ''}`;
@@ -632,6 +705,7 @@ function renderRecipeAccordion() {
             </div>
             ${r.ingredientsText || r.productsText ? `<div class="recipe-item-sub" style="color:#cbd5e1;"><strong>Rezept:</strong> ${r.ingredientsText || '?'} &rarr; ${r.productsText || r.name}</div>` : ''}
             <div class="recipe-item-sub">${r.machine} &bull; Spiel-Standard: ${r.baseRatePerMin} ${r.unit} &bull; Aktiv: <strong>${activeText}</strong></div>
+            ${bpHtml}
           </div>
           <div class="recipe-item-controls">
             <input type="number" class="recipe-rate-input" min="10" max="60000" step="1" value="${customRate}" placeholder="${globalRate}" aria-label="Tempo pro Minute fuer ${r.name}" title="Eigene Zahl (10 bis 60.000) oder leer fuer Standard (${formatRate(globalRate)})" />
@@ -640,6 +714,40 @@ function renderRecipeAccordion() {
             <input type="checkbox" class="toggle recipe-enable-toggle" ${isOn ? 'checked' : ''} aria-label="${r.name} ein- oder ausschalten" />
           </div>
         `;
+
+        if (r.byproduct) {
+          rowEl.querySelectorAll('.bp-preset-btn').forEach((btn) => {
+            btn.addEventListener('click', () => {
+              const pct = Number(btn.dataset.bpPct);
+              if (!appSettings.satisfactory.recipeOverrides[r.id]) {
+                appSettings.satisfactory.recipeOverrides[r.id] = {};
+              }
+              delete appSettings.satisfactory.recipeOverrides[r.id].byproductRatePerMin;
+              appSettings.satisfactory.recipeOverrides[r.id].byproductPct = pct;
+              if (!isOn) appSettings.satisfactory.recipeOverrides[r.id].enabled = true;
+              persistSatisfactorySettings(true);
+              renderRecipeAccordion();
+            });
+          });
+          const bpRateInp = rowEl.querySelector('.bp-rate-input');
+          if (bpRateInp) {
+            bpRateInp.addEventListener('change', () => {
+              const raw = bpRateInp.value.trim();
+              if (!appSettings.satisfactory.recipeOverrides[r.id]) {
+                appSettings.satisfactory.recipeOverrides[r.id] = {};
+              }
+              if (raw !== '' && Number(raw) >= 0) {
+                delete appSettings.satisfactory.recipeOverrides[r.id].byproductPct;
+                appSettings.satisfactory.recipeOverrides[r.id].byproductRatePerMin = Math.min(60000, Math.round(Number(raw)));
+                if (!isOn) appSettings.satisfactory.recipeOverrides[r.id].enabled = true;
+              } else {
+                delete appSettings.satisfactory.recipeOverrides[r.id].byproductRatePerMin;
+              }
+              persistSatisfactorySettings(true);
+              renderRecipeAccordion();
+            });
+          }
+        }
 
         const rateInp = rowEl.querySelector('.recipe-rate-input');
         rateInp.addEventListener('change', () => {
@@ -1044,6 +1152,7 @@ document.getElementById('sf-ownmod-mode').addEventListener('change', (e) => {
 document.getElementById('sf-byproduct-mode').addEventListener('change', (e) => {
   appSettings.satisfactory.byproductMode = e.target.value || 'normal';
   persistSatisfactorySettings(true);
+  renderRecipeAccordion();
 });
 
 document.getElementById('sf-autoSend').addEventListener('change', (e) => {
