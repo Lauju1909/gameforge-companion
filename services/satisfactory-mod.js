@@ -557,17 +557,21 @@ function computeCycleForRate(targetPerMin) {
 function buildDynamicRecipePatch(recipe, mode = 'rate', targetPerMin = 10000) {
   const reducedIngredients = recipe.ingredients.map((ing) => ({
     Item: ing.Item,
-    Amount: ing.Amount >= 1000 ? 1000 : 1
+    // Fluids use 100 mL (0.1 m3) so pipes never starve even at 10.000+ / Min; solids use 1x
+    Amount: ing.Amount >= 1000 ? 100 : 1
   }));
 
   const { outputAmount, duration } = computeCycleForRate(targetPerMin);
 
-  const boostedProducts = recipe.products.map((prod) => ({
+  const boostedProducts = recipe.products.map((prod, idx) => ({
     Item: prod.Item,
-    // Fluids are in mL (1000 = 1 m3), keep <= 50000 mL; solids use exact safe outputAmount (<= 50)
-    Amount: prod.Amount >= 1000
-      ? Math.min(Math.max(1000, outputAmount * 1000), 50000)
-      : outputAmount
+    // Primary product gets exact targetPerMin; secondary fluid byproducts stay tiny (100 mL) so pipes never clog!
+    Amount:
+      prod.Amount >= 1000
+        ? idx === 0
+          ? Math.min(Math.max(1000, outputAmount * 1000), 50000)
+          : 100
+        : outputAmount
   }));
 
   const json = {

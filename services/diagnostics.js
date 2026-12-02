@@ -14,6 +14,20 @@ function sanitizeText(text) {
   return String(text || '').replace(new RegExp(`([\\\\/]Users[\\\\/])${escaped}`, 'gi'), '$1<USER>');
 }
 
+function readContentLibLines(filePath, maxLines = 120) {
+  if (!filePath || !fs.existsSync(filePath)) return null;
+  try {
+    const raw = fs.readFileSync(filePath, 'utf8');
+    const matches = raw
+      .split(/\r?\n/)
+      .filter((line) => /ContentLib|GameForge|RecipePatch|SchematicPatch|LogSML/i.test(line));
+    if (!matches.length) return null;
+    return sanitizeText(matches.slice(0, maxLines).join('\n').trim());
+  } catch {
+    return null;
+  }
+}
+
 function readLogTail(filePath, maxLines = 150) {
   if (!filePath || !fs.existsSync(filePath)) {
     return null;
@@ -110,6 +124,12 @@ function createBugReport({
       if (tail) {
         collectedLogs.push(logDef.label);
         sections.push('', `## Log: ${logDef.label}`, '```text', tail, '```');
+      }
+      if (logDef.id === 'satisfactory') {
+        const clLines = readContentLibLines(logDef.path, 120);
+        if (clLines) {
+          sections.push('', '## Satisfactory ContentLib / Mod-Start-Log', '```text', clLines, '```');
+        }
       }
     }
   }

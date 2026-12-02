@@ -801,6 +801,22 @@ ipcMain.handle('diagnostics:createReport', async (_event, payload) => {
   const ficsitStat = await ficsit.getStatus(app.getPath('userData'), sfInstall);
   const ownModStat = satisfactoryMod.getInstalledStatus(sfInstall);
 
+  const activePatchSamples = [];
+  if (ownModStat.targetDir && fs.existsSync(ownModStat.targetDir)) {
+    const files = fs
+      .readdirSync(ownModStat.targetDir)
+      .filter((f) => f.startsWith('GameForge_Patch_') && f.endsWith('.json'))
+      .slice(0, 5);
+    for (const f of files) {
+      try {
+        activePatchSamples.push({
+          file: f,
+          content: fs.readFileSync(path.join(ownModStat.targetDir, f), 'utf8').trim()
+        });
+      } catch {}
+    }
+  }
+
   const report = diagnostics.createBugReport({
     title: payload?.title,
     game: payload?.game,
@@ -814,7 +830,9 @@ ipcMain.handle('diagnostics:createReport', async (_event, payload) => {
         vanillaMode: ficsitStat.vanillaMode,
         ownModRecipes: ownModStat.activeCount,
         freeHubActive: ownModStat.freeHubActive,
-        freeBuildingActive: ownModStat.freeBuildingActive
+        freeBuildingActive: ownModStat.freeBuildingActive,
+        savedSettings: settings.satisfactory,
+        activePatchSamples
       },
       factorio: { found: detected.factorio.install.found },
       rimworld: { dataExists: detected.rimworld.dataExists }
