@@ -2,7 +2,7 @@ const fs = require('fs');
 const path = require('path');
 const https = require('https');
 
-const MOD_VERSION = '2.8.1';
+const MOD_VERSION = '2.9.0';
 const MOD_FEATURES = [
   'Alle 290+ Satisfactory-Maschinen-Rezepte schneller (0,5 s) & nur 1x Material',
   'HUB, MAM & AWESOME-Shop ohne Material freischalten (341 Freischaltungen)',
@@ -420,31 +420,28 @@ function loadAllRecipesFromGameDocs(installDir) {
   }
 }
 
-function buildDynamicRecipePatch(recipe, mode = 'ultra') {
+function computeCycleForRate(targetPerMin) {
+  const rate = Math.max(10, Math.min(60000, Number(targetPerMin) || 10000));
+  // Keep outputAmount <= 50 (safe for all stack sizes) and duration >= 0.05s (safe for UE5)
+  const outputAmount = Math.min(50, Math.max(1, Math.ceil(rate / 600)));
+  const duration = Math.max(0.05, Number(((outputAmount * 60) / rate).toFixed(3)));
+  return { outputAmount, duration, rate };
+}
+
+function buildDynamicRecipePatch(recipe, mode = 'rate', targetPerMin = 10000) {
   const reducedIngredients = recipe.ingredients.map((ing) => ({
     Item: ing.Item,
     Amount: ing.Amount >= 1000 ? 1000 : 1
   }));
 
-  let duration = 0.1;
-  let productMultiplier = 10;
-  if (mode === 'turbo') {
-    duration = 0.5;
-    productMultiplier = 1;
-  } else if (mode === 'extreme') {
-    duration = 0.05;
-    productMultiplier = 50;
-  } else if (mode === 'zero') {
-    duration = 0.1;
-    productMultiplier = 10;
-  }
+  const { outputAmount, duration } = computeCycleForRate(targetPerMin);
 
   const boostedProducts = recipe.products.map((prod) => ({
     Item: prod.Item,
-    // Keep fluids safe (<= 50000 mL), cap solids safely at 50 so no stack size is ever exceeded
+    // Fluids are in mL (1000 = 1 m3), keep <= 50000 mL; solids use exact safe outputAmount (<= 50)
     Amount: prod.Amount >= 1000
-      ? Math.min(prod.Amount * Math.min(productMultiplier, 10), 50000)
-      : Math.min(Math.max(1, prod.Amount * productMultiplier), 50)
+      ? Math.min(Math.max(1000, outputAmount * 1000), 50000)
+      : outputAmount
   }));
 
   const json = {
@@ -460,7 +457,7 @@ function buildDynamicRecipePatch(recipe, mode = 'ultra') {
   return `${recipe.target}\n${JSON.stringify(json, null, 2)}\n`;
 }
 
-function deployToGame(installDir, enabled = true, categories = DEFAULT_CATEGORIES, mode = 'ultra') {
+function deployToGame(installDir, enabled = true, categories = DEFAULT_CATEGORIES, mode = 'rate', targetPerMin = 10000) {
   const targetDir = getTargetPatchDir(installDir);
   if (!targetDir) {
     return { deployed: false, reason: 'Satisfactory-Installationsordner noch nicht erkannt.' };
@@ -481,7 +478,7 @@ function deployToGame(installDir, enabled = true, categories = DEFAULT_CATEGORIE
     let written = 0;
     for (const r of allGameRecipes) {
       if (activeCats[r.category] !== false) {
-        fs.writeFileSync(path.join(targetDir, r.file), buildDynamicRecipePatch(r, mode), 'utf8');
+        fs.writeFileSync(path.join(targetDir, r.file), buildDynamicRecipePatch(r, mode, targetPerMin), 'utf8');
         written += 1;
       }
     }
@@ -493,6 +490,7 @@ function deployToGame(installDir, enabled = true, categories = DEFAULT_CATEGORIE
       source: 'game-docs-all',
       version: MOD_VERSION,
       mode,
+      targetPerMin: Number(targetPerMin) || 10000,
       targetDir
     };
   }

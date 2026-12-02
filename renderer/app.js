@@ -103,20 +103,34 @@ let audioCtx = null;
 function playToggleBeep(enabled) {
   try {
     audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    const now = audioCtx.currentTime;
     const osc = audioCtx.createOscillator();
     const gain = audioCtx.createGain();
     osc.type = 'sine';
-    osc.frequency.setValueAtTime(enabled ? 880 : 420, audioCtx.currentTime);
-    gain.gain.setValueAtTime(0.08, audioCtx.currentTime);
-    gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.11);
+    if (enabled) {
+      osc.frequency.setValueAtTime(660, now);
+      osc.frequency.setValueAtTime(990, now + 0.06);
+    } else {
+      osc.frequency.setValueAtTime(520, now);
+      osc.frequency.setValueAtTime(340, now + 0.06);
+    }
+    gain.gain.setValueAtTime(0.16, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
     osc.connect(gain);
     gain.connect(audioCtx.destination);
-    osc.start();
-    osc.stop(audioCtx.currentTime + 0.11);
+    osc.start(now);
+    osc.stop(now + 0.16);
   } catch {
     // ignore audio errors
   }
 }
+
+document.addEventListener('change', (e) => {
+  if (e.target && e.target.classList && e.target.classList.contains('toggle') && e.isTrusted) {
+    playToggleBeep(e.target.checked);
+  }
+});
 
 window.api.hotkeys.onTriggered(({ slot, label }) => {
   const activePanel = document.querySelector('.game-panel.active');
@@ -572,16 +586,35 @@ document.getElementById('sf-freeBuilding').addEventListener('change', async (e) 
   }
 });
 
+document.querySelectorAll('.sf-rate-preset').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const rate = Number(btn.dataset.rate) || 10000;
+    const input = document.getElementById('sf-target-rate');
+    if (input) input.value = rate;
+    document.querySelectorAll('.sf-rate-preset').forEach((b) => {
+      b.classList.remove('btn-primary');
+      b.classList.add('btn-secondary');
+    });
+    btn.classList.remove('btn-secondary');
+    btn.classList.add('btn-primary');
+  });
+});
+
 document.getElementById('sf-apply-ownmod').addEventListener('click', async () => {
   try {
-    const mode = document.getElementById('sf-ownmod-mode')?.value || 'multiplier';
+    const mode = document.getElementById('sf-ownmod-mode')?.value || 'rate';
+    const targetPerMin = Number(document.getElementById('sf-target-rate')?.value) || 10000;
     const res = await window.api.satisfactory.toggleOwnMod({
       enabled: true,
       categories: readSatisfactoryCategories(),
-      mode
+      mode,
+      targetPerMin
     });
     await loadSatisfactory();
-    showToast(`Eigene Maschinen-Mod aktualisiert (${res.count} Rezepte, Modus: ${mode === 'zero' ? '0 Material' : '1x -> 50x'})!`, 'success');
+    showToast(
+      `Maschinen-Turbo angewendet (${res.count} Rezepte auf ${targetPerMin.toLocaleString('de-DE')} Items/Min)!`,
+      'success'
+    );
   } catch (err) {
     showToast(err.message || 'Kategorien konnten nicht angewendet werden.', 'error');
   }

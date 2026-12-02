@@ -1,6 +1,6 @@
 {
   "modName": "GameForge Infinite Machines",
-  "version": "2.8.1",
+  "version": "2.9.0",
   "mode": "turbo",
   "features": [
     "Alle 290+ Satisfactory-Maschinen-Rezepte schneller (0,5 s) & nur 1x Material",
@@ -8,7 +8,7 @@
     "Kostenlos bauen mit der Bau-Pistole (549 Bau-Rezepte auf 0 Material)",
     "100% rueckstandsfrei einzeln ein- & ausschaltbar"
   ],
-  "updatedAt": "2026-12-02T14:31:15.821Z",
+  "updatedAt": "2026-12-02T14:39:06.556Z",
   "patchCount": 38,
   "categories": {
     "smelter": "Schmelzofen & Giesserei (Barren)",

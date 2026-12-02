@@ -286,12 +286,23 @@
             <div class="divider"></div>
 
             <div class="form-group">
-              <label for="sf-ownmod-mode">Maschinen-Geschwindigkeit &amp; Output</label>
+              <label for="sf-target-rate">Maschinen-Geschwindigkeit (Items pro Minute)</label>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+                <input type="number" id="sf-target-rate" class="select-input" min="10" max="60000" step="100" value="10000" style="width:130px;" aria-label="Ziel-Geschwindigkeit in Items pro Minute" />
+                <button type="button" class="btn btn-secondary btn-sm sf-rate-preset" data-rate="100">100 / Min</button>
+                <button type="button" class="btn btn-secondary btn-sm sf-rate-preset" data-rate="500">500 / Min</button>
+                <button type="button" class="btn btn-secondary btn-sm sf-rate-preset" data-rate="1000">1.000 / Min</button>
+                <button type="button" class="btn btn-secondary btn-sm sf-rate-preset" data-rate="5000">5.000 / Min</button>
+                <button type="button" class="btn btn-primary btn-sm sf-rate-preset" data-rate="10000">10.000 / Min</button>
+                <button type="button" class="btn btn-secondary btn-sm sf-rate-preset" data-rate="60000">60.000 / Min (Max)</button>
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label for="sf-ownmod-mode">Material-Verbrauch</label>
               <select id="sf-ownmod-mode" class="select-input">
-                <option value="ultra" selected>Ultra-Turbo: 0,1 s + 10x Output &amp; 1x Material (Empfohlen)</option>
-                <option value="extreme">Extrem-Turbo: 0,05 s + 50x Output &amp; 1x Material (Sofort voll!)</option>
-                <option value="turbo">Schnell: 0,5 s &amp; 1x Material</option>
-                <option value="zero">0 Material: 0 Eingang, 0,1 s &amp; 10x Output (Experimentell)</option>
+                <option value="rate" selected>Nur 1x Material pro Zyklus (Empfohlen, 100% stabil)</option>
+                <option value="zero">0 Material pro Zyklus (Experimentell)</option>
               </select>
             </div>
 

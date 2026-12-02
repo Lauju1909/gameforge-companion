@@ -552,14 +552,15 @@ ipcMain.handle('satisfactory:installModPack', async (_event, payload) => {
   return { ...res, ownModDeploy: deploy };
 });
 
-ipcMain.handle('satisfactory:toggleOwnMod', (_event, { enabled, categories, mode }) => {
+ipcMain.handle('satisfactory:toggleOwnMod', (_event, { enabled, categories, mode, targetPerMin }) => {
   const settings = loadSettings();
   const detected = detector.detectAllGames(settings.customPaths || {});
   return satisfactoryMod.deployToGame(
     detected.satisfactory.install.installDir,
     Boolean(enabled),
     categories,
-    mode || 'ultra'
+    mode || 'rate',
+    Number(targetPerMin) || 10000
   );
 });
 
