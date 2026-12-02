@@ -2,7 +2,7 @@ const https = require('https');
 const fs = require('fs');
 const path = require('path');
 const os = require('os');
-const { spawn } = require('child_process');
+const { spawn, execFile } = require('child_process');
 
 const APP_ROOT = path.resolve(__dirname, '..');
 const REPO_OWNER = 'Lauju1909';
@@ -169,6 +169,62 @@ async function checkForUpdates() {
   };
 }
 
+function getDesktopShortcutPath() {
+  return path.join(os.homedir(), 'Desktop', 'GameForge Companion.lnk');
+}
+
+function hasDesktopShortcut() {
+  return fs.existsSync(getDesktopShortcutPath());
+}
+
+function getCurrentExePath() {
+  return process.env.PORTABLE_EXECUTABLE_FILE || process.execPath;
+}
+
+function createDesktopShortcut(targetExe = getCurrentExePath()) {
+  return new Promise((resolve, reject) => {
+    const lnkPath = getDesktopShortcutPath();
+    const safeLnk = lnkPath.replace(/'/g, "''");
+    const safeTarget = String(targetExe).replace(/'/g, "''");
+    const safeWorkDir = path.dirname(String(targetExe)).replace(/'/g, "''");
+
+    const ps = `
+$ws = New-Object -ComObject WScript.Shell
+$s = $ws.CreateShortcut('${safeLnk}')
+$s.TargetPath = '${safeTarget}'
+$s.WorkingDirectory = '${safeWorkDir}'
+$s.Description = 'GameForge Companion - Satisfactory, Factorio & RimWorld'
+$s.Save()
+Write-Output "OK"
+`;
+    execFile(
+      'powershell.exe',
+      ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', ps],
+      { windowsHide: true },
+      (err) => {
+        if (err) return reject(err);
+        resolve({ created: true, lnkPath, targetExe });
+      }
+    );
+  });
+}
+
+function scheduleOldExeDeletion(oldExePath, newExePath) {
+  if (!oldExePath || !fs.existsSync(oldExePath)) return;
+  if (path.resolve(oldExePath).toLowerCase() === path.resolve(newExePath).toLowerCase()) return;
+  // Only delete if it's actually a GameForge-Companion portable .exe (safety guard!)
+  if (!path.basename(oldExePath).toLowerCase().startsWith('gameforge-companion')) return;
+
+  const safeOld = oldExePath.replace(/'/g, "''");
+  const ps = `Start-Sleep -Seconds 3; for ($i=0; $i -lt 10; $i++) { try { if (Test-Path '${safeOld}') { Remove-Item -LiteralPath '${safeOld}' -Force -ErrorAction Stop }; break } catch { Start-Sleep -Seconds 1 } }`;
+  const child = spawn(
+    'powershell.exe',
+    ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden', '-Command', ps],
+    { detached: true, stdio: 'ignore', windowsHide: true }
+  );
+  child.unref();
+}
+
 async function applyUpdate(onProgress = () => {}) {
   if (!cachedLatest || !cachedLatest.downloadUrl) {
     await checkForUpdates();
@@ -180,8 +236,18 @@ async function applyUpdate(onProgress = () => {}) {
   // Save directly next to the portable .exe if running packaged, otherwise into Downloads
   const targetDir = process.env.PORTABLE_EXECUTABLE_DIR || path.join(os.homedir(), 'Downloads');
   const targetFile = path.join(targetDir, cachedLatest.assetName || `GameForge-Companion-${cachedLatest.remoteVersion}.exe`);
+  const oldExeFile = process.env.PORTABLE_EXECUTABLE_FILE || null;
 
   await downloadBinary(cachedLatest.downloadUrl, targetFile, onProgress);
+
+  // If the user has a Desktop shortcut, automatically update it to point to the new .exe!
+  if (hasDesktopShortcut()) {
+    try {
+      await createDesktopShortcut(targetFile);
+    } catch {
+      // non-fatal
+    }
+  }
 
   const child = spawn(targetFile, [], {
     cwd: targetDir,
@@ -190,10 +256,17 @@ async function applyUpdate(onProgress = () => {}) {
   });
   child.unref();
 
+  // Cleanly delete the old portable .exe right after this process exits
+  if (oldExeFile) {
+    scheduleOldExeDeletion(oldExeFile, targetFile);
+  }
+
   return {
     updated: true,
     version: cachedLatest.remoteVersion,
-    downloadedTo: targetFile
+    downloadedTo: targetFile,
+    shortcutUpdated: hasDesktopShortcut(),
+    oldExeScheduledForDelete: Boolean(oldExeFile)
   };
 }
 
@@ -201,5 +274,7 @@ module.exports = {
   getLocalVersion,
   getRepoInfo,
   checkForUpdates,
-  applyUpdate
+  applyUpdate,
+  createDesktopShortcut,
+  hasDesktopShortcut
 };

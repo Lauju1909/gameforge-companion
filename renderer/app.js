@@ -207,6 +207,27 @@ async function refreshDetection() {
   }
 }
 
+document.getElementById('btn-create-shortcut').addEventListener('click', async () => {
+  try {
+    await window.api.updater.createShortcut();
+    document.getElementById('btn-create-shortcut').textContent = 'Desktop-Verknuepfung aktualisieren';
+    showToast('Desktop-Verknuepfung erstellt! Sie aktualisiert sich bei jedem Update automatisch.', 'success');
+  } catch (err) {
+    showToast(err.message || 'Verknuepfung konnte nicht erstellt werden.', 'error');
+  }
+});
+
+document.getElementById('btn-test-overlay').addEventListener('click', async () => {
+  const items = [];
+  if (document.getElementById('sf-infiniteMachines')?.checked) items.push('Maschinen-Turbo (Alle 290+ Rezepte: 0,5 s & 1x Material)');
+  if (document.getElementById('sf-freeHubUnlocks')?.checked) items.push('HUB, MAM & Shop ohne Material');
+  if (document.getElementById('sf-freeBuilding')?.checked) items.push('Kostenlos bauen (0 Material)');
+  if (document.getElementById('sf-godMode')?.checked) items.push('God-Mode (Alt+F3)');
+  if (document.getElementById('sf-noFallDamage')?.checked) items.push('Kein Fallschaden (Alt+4)');
+  if (!items.length) items.push('GameForge Companion bereit (Hotkeys: Alt+F1 bis Alt+F6)');
+  await window.api.overlay.test({ gameName: 'Satisfactory', items });
+});
+
 document.getElementById('btn-rescan').addEventListener('click', async () => {
   await refreshAll();
   showToast('Alle Spiele und Ordner wurden neu gescannt.', 'success');
@@ -1067,6 +1088,10 @@ async function loadUpdaterInfo() {
     const info = await window.api.updater.info();
     versionPill.textContent = `v${info.version}`;
     updaterStatus.textContent = `Direkt-Updater bereit (v${info.version})`;
+    const hasShortcut = await window.api.updater.hasShortcut();
+    if (hasShortcut) {
+      document.getElementById('btn-create-shortcut').textContent = 'Desktop-Verknuepfung aktualisieren';
+    }
   } catch {
     updaterStatus.textContent = 'Updater bereit';
   }

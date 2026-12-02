@@ -66,11 +66,16 @@ contextBridge.exposeInMainWorld('api', {
     check: () => ipcRenderer.invoke('updater:check'),
     apply: () => ipcRenderer.invoke('updater:apply'),
     relaunch: () => ipcRenderer.invoke('updater:relaunch'),
+    createShortcut: () => ipcRenderer.invoke('updater:createShortcut'),
+    hasShortcut: () => ipcRenderer.invoke('updater:hasShortcut'),
     onDownloadProgress: (callback) => {
       const handler = (_event, payload) => callback(payload);
       ipcRenderer.on('updater:downloadProgress', handler);
       return () => ipcRenderer.removeListener('updater:downloadProgress', handler);
     }
+  },
+  overlay: {
+    test: (payload) => ipcRenderer.invoke('overlay:test', payload)
   },
   diagnostics: {
     listLogs: () => ipcRenderer.invoke('diagnostics:listLogs'),

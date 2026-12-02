@@ -1,7 +1,7 @@
-const { app, BrowserWindow, ipcMain, shell, dialog, clipboard, globalShortcut } = require('electron');
+const { app, BrowserWindow, ipcMain, shell, dialog, clipboard, globalShortcut, screen } = require('electron');
 const path = require('path');
 const fs = require('fs');
-const { spawn } = require('child_process');
+const { spawn, execFile } = require('child_process');
 
 const detector = require('./services/detector');
 const factorio = require('./services/factorio');
@@ -13,8 +13,82 @@ const updater = require('./services/updater');
 const diagnostics = require('./services/diagnostics');
 
 let mainWindow = null;
+let overlayWindow = null;
 let isPinned = false;
 let hotkeysEnabled = true;
+
+function showInGameOverlay(gameName, items = []) {
+  if (overlayWindow && !overlayWindow.isDestroyed()) {
+    try { overlayWindow.close(); } catch {}
+  }
+
+  const display = screen.getPrimaryDisplay();
+  const { width } = display.workAreaSize;
+  const winW = 395;
+  const winH = Math.min(340, 155 + Math.max(1, items.length) * 24);
+
+  overlayWindow = new BrowserWindow({
+    width: winW,
+    height: winH,
+    x: Math.max(16, width - winW - 20),
+    y: 24,
+    frame: false,
+    transparent: true,
+    resizable: false,
+    alwaysOnTop: true,
+    skipTaskbar: true,
+    focusable: true,
+    webPreferences: {
+      contextIsolation: true,
+      nodeIntegration: false
+    }
+  });
+
+  overlayWindow.setAlwaysOnTop(true, 'screen-saver');
+  const query = new URLSearchParams({
+    game: gameName || 'GameForge',
+    items: (items || []).join('|')
+  }).toString();
+
+  overlayWindow.loadFile(path.join(__dirname, 'renderer', 'overlay.html'), { search: query });
+  overlayWindow.on('closed', () => {
+    overlayWindow = null;
+  });
+}
+
+function watchGameProcessAndShowOverlay(gameId, gameLabel, items) {
+  const procMap = {
+    satisfactory: 'FactoryGame*',
+    factorio: 'factorio',
+    rimworld: 'RimWorld*'
+  };
+  const procPattern = procMap[gameId];
+  if (!procPattern) return;
+
+  let attempts = 0;
+  const timer = setInterval(() => {
+    attempts += 1;
+    if (attempts > 30) {
+      clearInterval(timer);
+      return;
+    }
+    execFile(
+      'powershell.exe',
+      [
+        '-NoProfile',
+        '-Command',
+        `$p = Get-Process -Name '${procPattern}' -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 } | Select-Object -First 1; if ($p) { Write-Output 'RUNNING' }`
+      ],
+      { windowsHide: true },
+      (_err, stdout) => {
+        if (String(stdout || '').includes('RUNNING')) {
+          clearInterval(timer);
+          setTimeout(() => showInGameOverlay(gameLabel, items), 5000);
+        }
+      }
+    );
+  }, 3000);
+}
 
 const HOTKEY_SLOTS = [
   { slot: 1, accelerator: 'Alt+F1', label: 'Alt+F1' },
@@ -207,6 +281,19 @@ ipcMain.handle('games:launch', async (_event, payload) => {
       }
     }
   }
+
+  const overlayItems = [...actions];
+  if (gameId === 'satisfactory') {
+    const own = satisfactoryMod.getInstalledStatus(game.install.installDir);
+    if (own.freeHubActive) overlayItems.push(`HUB, MAM & Shop ohne Material (${own.freeHubCount})`);
+    if (own.freeBuildingActive) overlayItems.push(`Kostenlos bauen (${own.freeBuildingCount} Bau-Rezepte)`);
+    if (options.godMode) overlayItems.push('God-Mode (Alt+F3)');
+    if (options.noFallDamage) overlayItems.push('Kein Fallschaden (Alt+4)');
+    if (options.flightMode) overlayItems.push('Flugmodus (Alt+F6)');
+  }
+
+  const labels = { satisfactory: 'Satisfactory', factorio: 'Factorio', rimworld: 'RimWorld' };
+  watchGameProcessAndShowOverlay(gameId, labels[gameId] || gameId, overlayItems);
 
   if (game.install.found && game.install.exePath) {
     const child = spawn(game.install.exePath, [], {
@@ -545,6 +632,13 @@ ipcMain.handle('updater:apply', async () => {
 });
 ipcMain.handle('updater:relaunch', () => {
   app.exit(0);
+});
+
+ipcMain.handle('updater:createShortcut', () => updater.createDesktopShortcut());
+ipcMain.handle('updater:hasShortcut', () => updater.hasDesktopShortcut());
+ipcMain.handle('overlay:test', (_event, payload) => {
+  showInGameOverlay(payload?.gameName || 'Satisfactory', payload?.items || []);
+  return true;
 });
 
 // Voluntary Bug Report & Game Logs Collector
