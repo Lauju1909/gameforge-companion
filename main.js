@@ -475,6 +475,18 @@ ipcMain.handle('satisfactory:toggleOwnMod', (_event, { enabled, categories, mode
   );
 });
 
+ipcMain.handle('satisfactory:toggleFreeHub', (_event, enabled) => {
+  const settings = loadSettings();
+  const detected = detector.detectAllGames(settings.customPaths || {});
+  return satisfactoryMod.deployFreeHubUnlocks(detected.satisfactory.install.installDir, Boolean(enabled));
+});
+
+ipcMain.handle('satisfactory:toggleFreeBuilding', (_event, enabled) => {
+  const settings = loadSettings();
+  const detected = detector.detectAllGames(settings.customPaths || {});
+  return satisfactoryMod.deployFreeBuilding(detected.satisfactory.install.installDir, Boolean(enabled));
+});
+
 ipcMain.handle('satisfactory:updateOwnMod', async (_event, categories) => {
   const settings = loadSettings();
   const detected = detector.detectAllGames(settings.customPaths || {});
@@ -496,7 +508,7 @@ ipcMain.handle('satisfactory:setVanilla', async (_event, vanilla) => {
     }
   };
   if (vanilla) {
-    satisfactoryMod.deployToGame(installDir, false);
+    satisfactoryMod.removeAllOwnMods(installDir);
   }
   return ficsit.setVanillaMode(app.getPath('userData'), installDir, Boolean(vanilla), emit);
 });

@@ -294,8 +294,13 @@ async function loadSatisfactory() {
 
   const own = data.ownMod || {};
   document.getElementById('sf-ownmod-state').textContent = own.installed
-    ? `Aktiv (${own.activeCount}/${own.totalCount} Rezepte, v${own.version})`
-    : `Aus (0/${own.totalCount} Rezepte)`;
+    ? `Aktiv (${own.activeCount} Rezepte, v${own.version})`
+    : 'Aus (Normal)';
+
+  const freeHubEl = document.getElementById('sf-freeHubUnlocks');
+  const freeBuildEl = document.getElementById('sf-freeBuilding');
+  if (freeHubEl) freeHubEl.checked = Boolean(own.freeHubActive);
+  if (freeBuildEl) freeBuildEl.checked = Boolean(own.freeBuildingActive);
 
   const guideInstallEl = document.getElementById('sf-guide-install-path');
   const guideModsEl = document.getElementById('sf-guide-mods-path');
@@ -467,6 +472,38 @@ document.getElementById('sf-vanilla-btn').addEventListener('click', async (e) =>
     showToast(err.message || 'Vanilla-Wechsel fehlgeschlagen.', 'error');
   } finally {
     btn.disabled = false;
+  }
+});
+
+document.getElementById('sf-freeHubUnlocks').addEventListener('change', async (e) => {
+  try {
+    const res = await window.api.satisfactory.toggleFreeHub(e.target.checked);
+    await loadSatisfactory();
+    showToast(
+      e.target.checked
+        ? `HUB, MAM & Shop ohne Material AN (${res.count} Freischaltungen) – beim Spielstart aktiv!`
+        : 'HUB, MAM & Shop wieder normal (Standard-Kosten)!',
+      'success'
+    );
+  } catch (err) {
+    e.target.checked = !e.target.checked;
+    showToast(err.message || 'Konnte HUB-Option nicht umschalten.', 'error');
+  }
+});
+
+document.getElementById('sf-freeBuilding').addEventListener('change', async (e) => {
+  try {
+    const res = await window.api.satisfactory.toggleFreeBuilding(e.target.checked);
+    await loadSatisfactory();
+    showToast(
+      e.target.checked
+        ? `Kostenlos bauen AN (${res.count} Bau-Rezepte auf 0 Material) – beim Spielstart aktiv!`
+        : 'Kostenlos bauen wieder AUS (Standard-Baukosten)!',
+      'success'
+    );
+  } catch (err) {
+    e.target.checked = !e.target.checked;
+    showToast(err.message || 'Konnte Kostenlos-bauen nicht umschalten.', 'error');
   }
 });
 

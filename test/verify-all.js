@@ -69,6 +69,24 @@ async function run() {
   assert.strictEqual(ficsitActiveStatus.vanillaMode, false, 'Expected vanillaMode=false after install');
   console.log(`PASS: SMM-safe re-enable verified (SML, ContentLib, UtilityMod, EasyCheat + ${fullDeploy.count} ALL-recipe patches active).`);
 
+  // Test Free HUB/MAM Unlocks & Free Building + Clean Remove
+  const hubRes = sfMod.deployFreeHubUnlocks(sfInstallDir, true);
+  assert.ok(hubRes.count >= 300, `Expected 300+ HUB/MAM/Shop schematics, got ${hubRes.count}`);
+  const buildRes = sfMod.deployFreeBuilding(sfInstallDir, true);
+  assert.ok(buildRes.count >= 200, `Expected 200+ BuildGun recipes, got ${buildRes.count}`);
+  const stWithAll = sfMod.getInstalledStatus(sfInstallDir);
+  assert.strictEqual(stWithAll.freeHubActive, true);
+  assert.strictEqual(stWithAll.freeBuildingActive, true);
+  console.log(`PASS: Free HUB/MAM (${hubRes.count} schematics) & Free Building (${buildRes.count} build recipes) verified.`);
+
+  // Cleanly turn off Free HUB & Free Building
+  sfMod.deployFreeHubUnlocks(sfInstallDir, false);
+  sfMod.deployFreeBuilding(sfInstallDir, false);
+  const stAfterOff = sfMod.getInstalledStatus(sfInstallDir);
+  assert.strictEqual(stAfterOff.freeHubActive, false);
+  assert.strictEqual(stAfterOff.freeBuildingActive, false);
+  console.log('PASS: Free HUB & Free Building cleanly turned OFF (0 leftover files).');
+
   console.log('\n=== 4. Factorio Own Mod Install & Clean Vanilla Uninstall ===');
   const facTmp = fs.mkdtempSync(path.join(os.tmpdir(), 'gf-fac-'));
   try {

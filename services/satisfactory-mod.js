@@ -2,7 +2,7 @@ const fs = require('fs');
 const path = require('path');
 const https = require('https');
 
-const MOD_VERSION = '2.3.0';
+const MOD_VERSION = '2.4.0';
 const REPO_MOD_DIR = path.resolve(__dirname, '..', 'mods', 'satisfactory');
 const REPO_PATCHES_DIR = path.join(REPO_MOD_DIR, 'ContentLib', 'RecipePatches');
 const REMOTE_MANIFEST_URL =
@@ -133,34 +133,49 @@ function getTargetPatchDir(installDir) {
   return path.join(installDir, 'FactoryGame', 'Configs', 'ContentLib', 'RecipePatches');
 }
 
+function getTargetSchematicDir(installDir) {
+  if (!installDir) return null;
+  return path.join(installDir, 'FactoryGame', 'Configs', 'ContentLib', 'SchematicPatches');
+}
+
 function getInstalledStatus(installDir) {
   const targetDir = getTargetPatchDir(installDir);
-  if (!targetDir || !fs.existsSync(targetDir)) {
-    return {
-      installed: false,
-      activeCount: 0,
-      totalCount: MACHINE_RECIPES.length,
-      version: MOD_VERSION,
-      targetDir
-    };
-  }
-  const files = fs.readdirSync(targetDir).filter((f) => f.startsWith('GameForge_Patch_') && f.endsWith('.json'));
+  const schematicDir = getTargetSchematicDir(installDir);
+
+  const patchFiles =
+    targetDir && fs.existsSync(targetDir)
+      ? fs.readdirSync(targetDir).filter((f) => f.startsWith('GameForge_Patch_') && f.endsWith('.json'))
+      : [];
+  const buildFiles =
+    targetDir && fs.existsSync(targetDir)
+      ? fs.readdirSync(targetDir).filter((f) => f.startsWith('GameForge_Build_') && f.endsWith('.json'))
+      : [];
+  const schematicFiles =
+    schematicDir && fs.existsSync(schematicDir)
+      ? fs.readdirSync(schematicDir).filter((f) => f.startsWith('GameForge_Schematic_') && f.endsWith('.json'))
+      : [];
+
   return {
-    installed: files.length > 0,
-    activeCount: files.length,
-    totalCount: MACHINE_RECIPES.length,
+    installed: patchFiles.length > 0,
+    activeCount: patchFiles.length,
+    totalCount: Math.max(patchFiles.length, MACHINE_RECIPES.length),
+    freeBuildingActive: buildFiles.length > 0,
+    freeBuildingCount: buildFiles.length,
+    freeHubActive: schematicFiles.length > 0,
+    freeHubCount: schematicFiles.length,
     version: MOD_VERSION,
-    targetDir
+    targetDir,
+    schematicDir
   };
 }
 
-function removeAllGameForgePatches(targetDir) {
-  if (!targetDir || !fs.existsSync(targetDir)) return 0;
+function removePatchesByPrefix(dir, prefix) {
+  if (!dir || !fs.existsSync(dir)) return 0;
   let removed = 0;
-  for (const file of fs.readdirSync(targetDir)) {
-    if (file.startsWith('GameForge_Patch_') && file.endsWith('.json')) {
+  for (const file of fs.readdirSync(dir)) {
+    if (file.startsWith(prefix) && file.endsWith('.json')) {
       try {
-        fs.unlinkSync(path.join(targetDir, file));
+        fs.unlinkSync(path.join(dir, file));
         removed += 1;
       } catch {
         // ignore
@@ -168,6 +183,128 @@ function removeAllGameForgePatches(targetDir) {
     }
   }
   return removed;
+}
+
+function removeAllGameForgePatches(targetDir) {
+  return removePatchesByPrefix(targetDir, 'GameForge_Patch_');
+}
+
+function readSatisfactoryDocs(installDir) {
+  if (!installDir) return null;
+  const docsPath = path.join(installDir, 'CommunityResources', 'Docs', 'en-US.json');
+  if (!fs.existsSync(docsPath)) return null;
+  try {
+    const buf = fs.readFileSync(docsPath);
+    const isUtf16 = buf.length >= 2 && buf[0] === 0xff && buf[1] === 0xfe;
+    const raw = buf.toString(isUtf16 ? 'utf16le' : 'utf8').replace(/^\uFEFF/, '');
+    return JSON.parse(raw);
+  } catch {
+    return null;
+  }
+}
+
+function deployFreeHubUnlocks(installDir, enabled = true) {
+  const schematicDir = getTargetSchematicDir(installDir);
+  if (!schematicDir) {
+    return { deployed: false, count: 0, reason: 'Satisfactory-Ordner nicht gefunden.' };
+  }
+  fs.mkdirSync(schematicDir, { recursive: true });
+  removePatchesByPrefix(schematicDir, 'GameForge_Schematic_');
+
+  if (!enabled) {
+    return { deployed: false, removed: true, count: 0, schematicDir };
+  }
+
+  const docs = readSatisfactoryDocs(installDir);
+  if (!docs) {
+    return { deployed: false, count: 0, reason: 'CommunityResources\\Docs\\en-US.json nicht gefunden.' };
+  }
+
+  const schGroup = docs.find((g) => g.NativeClass && g.NativeClass.includes('FGSchematic'));
+  if (!schGroup || !Array.isArray(schGroup.Classes)) {
+    return { deployed: false, count: 0, reason: 'Keine FGSchematic-Daten gefunden.' };
+  }
+
+  const allowedTypes = new Set(['EST_Milestone', 'EST_Tutorial', 'EST_MAM', 'EST_ResourceSink']);
+  let written = 0;
+
+  for (const c of schGroup.Classes) {
+    if (!c.FullName || !c.FullName.includes('/Game/')) continue;
+    if (!allowedTypes.has(c.mType)) continue;
+
+    const target = '/' + c.FullName.replace(/^BlueprintGeneratedClass\s+/, '').trim();
+    const safeName = String(c.ClassName || 'Schematic').replace(/[^a-zA-Z0-9_-]/g, '');
+    const json = {
+      $schema: 'https://raw.githubusercontent.com/budak7273/ContentLib_Documentation/main/JsonSchemas/CL_Schematic.json',
+      ClearCost: true,
+      Cost: [],
+      Time: 1
+    };
+    fs.writeFileSync(
+      path.join(schematicDir, `GameForge_Schematic_${safeName}.json`),
+      `${target}\n${JSON.stringify(json, null, 2)}\n`,
+      'utf8'
+    );
+    written += 1;
+  }
+
+  return { deployed: written > 0, count: written, schematicDir };
+}
+
+function deployFreeBuilding(installDir, enabled = true) {
+  const targetDir = getTargetPatchDir(installDir);
+  if (!targetDir) {
+    return { deployed: false, count: 0, reason: 'Satisfactory-Ordner nicht gefunden.' };
+  }
+  fs.mkdirSync(targetDir, { recursive: true });
+  removePatchesByPrefix(targetDir, 'GameForge_Build_');
+
+  if (!enabled) {
+    return { deployed: false, removed: true, count: 0, targetDir };
+  }
+
+  const docs = readSatisfactoryDocs(installDir);
+  if (!docs) {
+    return { deployed: false, count: 0, reason: 'CommunityResources\\Docs\\en-US.json nicht gefunden.' };
+  }
+
+  const recipeGroup = docs.find((g) => g.NativeClass && g.NativeClass.includes('FGRecipe'));
+  if (!recipeGroup || !Array.isArray(recipeGroup.Classes)) {
+    return { deployed: false, count: 0, reason: 'Keine FGRecipe-Daten gefunden.' };
+  }
+
+  let written = 0;
+  for (const c of recipeGroup.Classes) {
+    if (!c.FullName || !c.FullName.includes('/Game/')) continue;
+    if (!String(c.mProducedIn || '').includes('BP_BuildGun')) continue;
+
+    const target = '/' + c.FullName.replace(/^BlueprintGeneratedClass\s+/, '').trim();
+    const safeName = String(c.ClassName || 'Build').replace(/[^a-zA-Z0-9_-]/g, '');
+    const json = {
+      $schema: 'https://raw.githubusercontent.com/budak7273/ContentLib_Documentation/main/JsonSchemas/CL_Recipe.json',
+      ClearIngredients: true,
+      Ingredients: [],
+      RequireItemValidation: false
+    };
+    fs.writeFileSync(
+      path.join(targetDir, `GameForge_Build_${safeName}.json`),
+      `${target}\n${JSON.stringify(json, null, 2)}\n`,
+      'utf8'
+    );
+    written += 1;
+  }
+
+  return { deployed: written > 0, count: written, targetDir };
+}
+
+function removeAllOwnMods(installDir) {
+  const targetDir = getTargetPatchDir(installDir);
+  const schematicDir = getTargetSchematicDir(installDir);
+  return {
+    removedRecipes: removePatchesByPrefix(targetDir, 'GameForge_Patch_'),
+    removedBuild: removePatchesByPrefix(targetDir, 'GameForge_Build_'),
+    removedSchematics: removePatchesByPrefix(schematicDir, 'GameForge_Schematic_')
+  };
 }
 
 const MACHINE_REGEX =
@@ -422,6 +559,9 @@ module.exports = {
   generateRepoModFiles,
   getInstalledStatus,
   deployToGame,
+  deployFreeHubUnlocks,
+  deployFreeBuilding,
+  removeAllOwnMods,
   checkRemoteModUpdate,
   updateOwnModFromGitHub
 };
