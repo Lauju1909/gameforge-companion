@@ -559,7 +559,7 @@ ipcMain.handle('satisfactory:toggleOwnMod', (_event, { enabled, categories, mode
     detected.satisfactory.install.installDir,
     Boolean(enabled),
     categories,
-    mode || 'turbo'
+    mode || 'ultra'
   );
 });
 

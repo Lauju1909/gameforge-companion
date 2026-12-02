@@ -2,7 +2,7 @@ const fs = require('fs');
 const path = require('path');
 const https = require('https');
 
-const MOD_VERSION = '2.7.0';
+const MOD_VERSION = '2.8.1';
 const MOD_FEATURES = [
   'Alle 290+ Satisfactory-Maschinen-Rezepte schneller (0,5 s) & nur 1x Material',
   'HUB, MAM & AWESOME-Shop ohne Material freischalten (341 Freischaltungen)',
@@ -420,25 +420,47 @@ function loadAllRecipesFromGameDocs(installDir) {
   }
 }
 
-function buildDynamicRecipePatch(recipe, mode = 'turbo') {
+function buildDynamicRecipePatch(recipe, mode = 'ultra') {
   const reducedIngredients = recipe.ingredients.map((ing) => ({
     Item: ing.Item,
-    // Fluids in Satisfactory are in mL (1000 = 1 m3); solids are small ints (<500)
     Amount: ing.Amount >= 1000 ? 1000 : 1
+  }));
+
+  let duration = 0.1;
+  let productMultiplier = 10;
+  if (mode === 'turbo') {
+    duration = 0.5;
+    productMultiplier = 1;
+  } else if (mode === 'extreme') {
+    duration = 0.05;
+    productMultiplier = 50;
+  } else if (mode === 'zero') {
+    duration = 0.1;
+    productMultiplier = 10;
+  }
+
+  const boostedProducts = recipe.products.map((prod) => ({
+    Item: prod.Item,
+    // Keep fluids safe (<= 50000 mL), cap solids safely at 50 so no stack size is ever exceeded
+    Amount: prod.Amount >= 1000
+      ? Math.min(prod.Amount * Math.min(productMultiplier, 10), 50000)
+      : Math.min(Math.max(1, prod.Amount * productMultiplier), 50)
   }));
 
   const json = {
     $schema: 'https://raw.githubusercontent.com/budak7273/ContentLib_Documentation/main/JsonSchemas/CL_Recipe.json',
     ClearIngredients: true,
     Ingredients: mode === 'zero' ? [] : reducedIngredients,
-    ManufacturingDuration: 0.5,
+    ClearProducts: true,
+    Products: boostedProducts,
+    ManufacturingDuration: duration,
     RequireItemValidation: false
   };
 
   return `${recipe.target}\n${JSON.stringify(json, null, 2)}\n`;
 }
 
-function deployToGame(installDir, enabled = true, categories = DEFAULT_CATEGORIES, mode = 'turbo') {
+function deployToGame(installDir, enabled = true, categories = DEFAULT_CATEGORIES, mode = 'ultra') {
   const targetDir = getTargetPatchDir(installDir);
   if (!targetDir) {
     return { deployed: false, reason: 'Satisfactory-Installationsordner noch nicht erkannt.' };
