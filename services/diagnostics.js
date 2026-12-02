@@ -54,13 +54,22 @@ function readLogHead(filePath, maxLines = 80) {
 function readContentLibLines(filePath, maxLines = 250) {
   if (!filePath || !fs.existsSync(filePath)) return null;
   try {
-    const raw = fs.readFileSync(filePath, 'utf8');
-    const matches = raw
-      .split(/\r?\n/)
-      .filter((line) => /ContentLib|GameForge|RecipePatch|SchematicPatch|LogSML|EasyCheat|UtilityMod|Error:|Warning:/i.test(line))
-      .filter((line) => !/LogEOSSDK|LogHttp|LogSynthBenchmark|Loading Assets of Mod:/i.test(line));
-    if (!matches.length) return null;
-    return sanitizeText(matches.slice(0, maxLines).join('\n').trim());
+    const allLines = fs.readFileSync(filePath, 'utf8').split(/\r?\n/);
+    const out = [];
+    // Always capture every GameForge_Patch_ line + 5 lines after it first (never crowded out by 549 Build patches!)
+    for (let i = 0; i < allLines.length; i++) {
+      if (/GameForge_Patch_/i.test(allLines[i])) {
+        for (let j = i; j < Math.min(allLines.length, i + 6); j++) {
+          out.push(allLines[j]);
+        }
+      }
+    }
+    const general = allLines
+      .filter((line) => /ContentLib|RecipePatch|SchematicPatch|LogSML|EasyCheat|UtilityMod|Error:|Warning:/i.test(line))
+      .filter((line) => !/LogEOSSDK|LogHttp|LogSynthBenchmark|Loading Assets of Mod:|GameForge_Build_/i.test(line));
+    const combined = [...out, ...general];
+    if (!combined.length) return null;
+    return sanitizeText(combined.slice(0, maxLines).join('\n').trim());
   } catch {
     return null;
   }

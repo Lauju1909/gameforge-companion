@@ -666,7 +666,7 @@ function renderRecipeAccordion() {
         const durStr = String(cycle.duration).replace('.', ',');
         const activeText = isOn
           ? `${formatRate(effectiveRate)} (${cycle.outputAmount} Stueck alle ${durStr} s)`
-          : 'Spiel-Standard (Normal)';
+          : `${r.baseRatePerMin} ${r.unit} (Spiel-Standard)`;
 
         const bpVanillaPerMin = r.byproduct
           ? Math.round(((r.byproduct.baseAmount * r.baseRatePerMin) / Math.max(1, r.baseProductAmount || 1)) * 10) / 10
