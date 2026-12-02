@@ -1065,7 +1065,7 @@ document.getElementById('btn-bug-report').addEventListener('click', async () => 
   }
 });
 
-async function submitBugReport(openGithub) {
+async function submitBugReport(mode) {
   const title = bugTitleInput.value.trim() || 'Fehlerbericht';
   const description = bugDescInput.value.trim();
   if (!description) {
@@ -1074,31 +1074,39 @@ async function submitBugReport(openGithub) {
     return;
   }
 
+  const sendDirectBtn = document.getElementById('bug-btn-send-direct');
+  if (sendDirectBtn) sendDirectBtn.disabled = true;
+
   try {
     const res = await window.api.diagnostics.createReport({
       title,
       game: bugGameSelect.value,
       description,
       includeLogs: bugIncludeLogs.checked,
-      openGithub,
-      openFolder: !openGithub
+      sendDirect: mode === 'direct',
+      openGithub: mode === 'github',
+      openFolder: mode === 'file'
     });
     closeBugModal();
     bugTitleInput.value = '';
     bugDescInput.value = '';
-    showToast(
-      openGithub
-        ? `Bericht gespeichert (${res.collectedLogs.length} Logs) & in Zwischenablage kopiert – GitHub Issue geoeffnet!`
-        : `Fehlerbericht gespeichert (${res.collectedLogs.length} Logs) & Ordner geoeffnet!`,
-      'success'
-    );
+    if (mode === 'direct') {
+      showToast(`Fehlerbericht inkl. ${res.collectedLogs.length} Spiel-Log(s) direkt gesendet!`, 'success');
+    } else if (mode === 'github') {
+      showToast(`Bericht gespeichert (${res.collectedLogs.length} Logs) & GitHub Issue geoeffnet!`, 'success');
+    } else {
+      showToast(`Fehlerbericht gespeichert (${res.collectedLogs.length} Logs) & Ordner geoeffnet!`, 'success');
+    }
   } catch (err) {
-    showToast(err.message || 'Fehlerbericht konnte nicht erstellt werden.', 'error');
+    showToast(err.message || 'Fehlerbericht konnte nicht gesendet werden.', 'error');
+  } finally {
+    if (sendDirectBtn) sendDirectBtn.disabled = false;
   }
 }
 
-document.getElementById('bug-btn-send-gh').addEventListener('click', () => submitBugReport(true));
-document.getElementById('bug-btn-save-only').addEventListener('click', () => submitBugReport(false));
+document.getElementById('bug-btn-send-direct').addEventListener('click', () => submitBugReport('direct'));
+document.getElementById('bug-btn-send-gh').addEventListener('click', () => submitBugReport('github'));
+document.getElementById('bug-btn-save-only').addEventListener('click', () => submitBugReport('file'));
 document.getElementById('bug-btn-cancel').addEventListener('click', closeBugModal);
 
 // ==================== INIT ====================

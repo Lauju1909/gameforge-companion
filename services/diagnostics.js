@@ -1,8 +1,11 @@
 const fs = require('fs');
 const path = require('path');
 const os = require('os');
+const https = require('https');
 
 const REPO_ISSUES_URL = 'https://github.com/Lauju1909/gameforge-companion/issues/new';
+const NTFY_TOPIC = 'gameforge-companion-lauju1909-bugs';
+const NTFY_URL = `https://ntfy.sh/${NTFY_TOPIC}`;
 
 function sanitizeText(text) {
   const user = os.userInfo().username;
@@ -140,7 +143,51 @@ function createBugReport({
   };
 }
 
+function sendToNtfy({ title, game, description, reportFile, fullReport }) {
+  return new Promise((resolve, reject) => {
+    const cleanTitle = `[${game || 'App'}] ${String(title || 'Fehlerbericht').replace(/[^\x20-\x7E]/g, '')}`.slice(0, 100);
+    const filename = path.basename(reportFile || 'Fehlerbericht.txt');
+    const bodyBuf = Buffer.from(fullReport || description || 'Fehlerbericht', 'utf8');
+
+    const req = https.request(
+      NTFY_URL,
+      {
+        method: 'PUT',
+        headers: {
+          Title: cleanTitle,
+          Filename: filename,
+          Tags: 'beetle,gameforge',
+          'Content-Type': 'text/plain; charset=utf-8',
+          'Content-Length': bodyBuf.length
+        }
+      },
+      (res) => {
+        let resp = '';
+        res.on('data', (c) => (resp += c));
+        res.on('end', () => {
+          if (res.statusCode >= 200 && res.statusCode < 300) {
+            try {
+              resolve({ sent: true, topic: NTFY_TOPIC, response: JSON.parse(resp) });
+            } catch {
+              resolve({ sent: true, topic: NTFY_TOPIC });
+            }
+          } else {
+            reject(new Error(`ntfy.sh antwortete mit HTTP ${res.statusCode}: ${resp}`));
+          }
+        });
+      }
+    );
+
+    req.on('error', reject);
+    req.write(bodyBuf);
+    req.end();
+  });
+}
+
 module.exports = {
+  NTFY_TOPIC,
+  NTFY_URL,
   listAvailableLogs,
-  createBugReport
+  createBugReport,
+  sendToNtfy
 };

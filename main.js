@@ -575,6 +575,17 @@ ipcMain.handle('diagnostics:createReport', async (_event, payload) => {
 
   clipboard.writeText(report.fullReport);
 
+  let ntfyResult = null;
+  if (payload?.sendDirect) {
+    ntfyResult = await diagnostics.sendToNtfy({
+      title: payload?.title,
+      game: payload?.game,
+      description: payload?.description,
+      reportFile: report.reportFile,
+      fullReport: report.fullReport
+    });
+  }
+
   if (payload?.openGithub) {
     await shell.openExternal(report.githubIssueUrl);
   }
@@ -586,6 +597,7 @@ ipcMain.handle('diagnostics:createReport', async (_event, payload) => {
     reportFile: report.reportFile,
     reportsDir: report.reportsDir,
     collectedLogs: report.collectedLogs,
-    githubIssueUrl: report.githubIssueUrl
+    githubIssueUrl: report.githubIssueUrl,
+    ntfyResult
   };
 });
