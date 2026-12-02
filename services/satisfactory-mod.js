@@ -2,7 +2,7 @@ const fs = require('fs');
 const path = require('path');
 const https = require('https');
 
-const MOD_VERSION = '3.2.0';
+const MOD_VERSION = '3.7.1';
 const MOD_FEATURES = [
   'Alle 290+ Satisfactory-Maschinen-Rezepte frei einstellbar in Stueck pro Minute (100 bis 60.000 / Min)',
   'Jedes einzelne Rezept per Suche findbar & einzeln ein-/ausschaltbar oder mit eigenem Tempo',
@@ -95,7 +95,6 @@ function buildPatchContent(recipe, mode = 'turbo') {
   const safeAmount = Math.min(Number(recipe.amount || 50), 50);
 
   const json = {
-    $schema: 'https://raw.githubusercontent.com/budak7273/ContentLib_Documentation/main/JsonSchemas/CL_Recipe.json',
     ClearProducts: true,
     Products: [
       {
@@ -281,7 +280,6 @@ function deployFreeHubUnlocks(installDir, enabled = true) {
     const target = '/' + c.FullName.replace(/^BlueprintGeneratedClass\s+/, '').trim();
     const safeName = String(c.ClassName || 'Schematic').replace(/[^a-zA-Z0-9_-]/g, '');
     const json = {
-      $schema: 'https://raw.githubusercontent.com/budak7273/ContentLib_Documentation/main/JsonSchemas/CL_Schematic.json',
       ClearCost: true,
       Cost: [],
       Time: 1
@@ -327,7 +325,6 @@ function deployFreeBuilding(installDir, enabled = true) {
     const target = '/' + c.FullName.replace(/^BlueprintGeneratedClass\s+/, '').trim();
     const safeName = String(c.ClassName || 'Build').replace(/[^a-zA-Z0-9_-]/g, '');
     const json = {
-      $schema: 'https://raw.githubusercontent.com/budak7273/ContentLib_Documentation/main/JsonSchemas/CL_Recipe.json',
       ClearIngredients: true,
       Ingredients: [],
       RequireItemValidation: false
@@ -604,7 +601,6 @@ function buildDynamicRecipePatch(
   const { outputAmount, duration, changedAmount } = computeCycleForRate(targetPerMin, baseUnits);
 
   const json = {
-    $schema: 'https://raw.githubusercontent.com/budak7273/ContentLib_Documentation/main/JsonSchemas/CL_Recipe.json',
     ManufacturingDuration: duration,
     RequireItemValidation: false
   };
