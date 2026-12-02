@@ -4,14 +4,44 @@
   "description": "Singleplayer Game Companion & Trainer UI for Satisfactory, Factorio, and RimWorld with GitHub Auto-Updater",
   "main": "main.js",
   "scripts": {
-    "start": "electron ."
+    "start": "electron .",
+    "build:exe": "electron-builder --win portable"
   },
   "repository": {
     "type": "git",
     "url": "https://github.com/Lauju1909/gameforge-companion.git"
   },
-  "dependencies": {},
+  "build": {
+    "appId": "com.gameforge.companion",
+    "productName": "GameForge Companion",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "package.json",
+      "renderer/**/*",
+      "services/**/*",
+      "mods/**/*"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "signAndEditExecutable": false
+    },
+    "portable": {
+      "artifactName": "GameForge-Companion-${version}.exe"
+    }
+  },
   "devDependencies": {
-    "electron": "^35.0.0"
+    "electron": "^35.0.0",
+    "electron-builder": "^26.18.0"
   }
 }
