@@ -16,6 +16,15 @@ let mainWindow = null;
 let overlayWindow = null;
 let isPinned = false;
 let hotkeysEnabled = true;
+let cachedDetection = null;
+
+function getDetectedGames(forceRefresh = false) {
+  if (!cachedDetection || forceRefresh) {
+    const settings = loadSettings();
+    cachedDetection = detector.detectAllGames(settings.customPaths || {});
+  }
+  return cachedDetection;
+}
 
 function showInGameOverlay(gameName, items = []) {
   if (overlayWindow && !overlayWindow.isDestroyed()) {
@@ -173,9 +182,11 @@ app.whenReady().then(() => {
 
   registerTrainerHotkeys();
 
-  // Silently sync any user-created Desktop/Start Menu shortcuts to the currently running portable .exe
+  // Silently sync any user-created Desktop/Start Menu shortcuts slightly after startup so UI opens instantly
   if (process.env.PORTABLE_EXECUTABLE_FILE) {
-    updater.updateAllExistingShortcuts(process.env.PORTABLE_EXECUTABLE_FILE).catch(() => {});
+    setTimeout(() => {
+      updater.updateAllExistingShortcuts(process.env.PORTABLE_EXECUTABLE_FILE).catch(() => {});
+    }, 2000);
   }
 
   app.on('activate', () => {
@@ -215,9 +226,11 @@ ipcMain.handle('hotkeys:toggle', () => {
   if (hotkeysEnabled) {
     registerTrainerHotkeys();
 
-  // Silently sync any user-created Desktop/Start Menu shortcuts to the currently running portable .exe
+  // Silently sync any user-created Desktop/Start Menu shortcuts slightly after startup so UI opens instantly
   if (process.env.PORTABLE_EXECUTABLE_FILE) {
-    updater.updateAllExistingShortcuts(process.env.PORTABLE_EXECUTABLE_FILE).catch(() => {});
+    setTimeout(() => {
+      updater.updateAllExistingShortcuts(process.env.PORTABLE_EXECUTABLE_FILE).catch(() => {});
+    }, 2000);
   }
   } else {
     unregisterTrainerHotkeys();
@@ -228,9 +241,8 @@ ipcMain.handle('hotkeys:toggle', () => {
 ipcMain.handle('hotkeys:status', () => hotkeysEnabled);
 
 // Game detection & launch
-ipcMain.handle('games:detect', () => {
-  const settings = loadSettings();
-  return detector.detectAllGames(settings.customPaths || {});
+ipcMain.handle('games:detect', (_event, forceRefresh = false) => {
+  return getDetectedGames(Boolean(forceRefresh));
 });
 
 ipcMain.handle('games:launch', async (_event, payload) => {
@@ -373,8 +385,8 @@ ipcMain.handle('games:pickFolder', async (_event, gameId, key) => {
   settings.customPaths[gameId] = settings.customPaths[gameId] || {};
   settings.customPaths[gameId][key] = chosen;
   saveSettings(settings);
-
-  return detector.detectAllGames(settings.customPaths);
+  cachedDetection = detector.detectAllGames(settings.customPaths);
+  return cachedDetection;
 });
 
 // Factorio handlers

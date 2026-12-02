@@ -147,6 +147,9 @@ window.api.hotkeys.onTriggered(({ slot, label }) => {
   showToast(`[${label}] ${rowName}: ${checkbox.checked ? 'AN' : 'AUS'}`, checkbox.checked ? 'success' : 'info');
 });
 
+// Lazy-load Factorio & RimWorld only when their tab is opened for instant startup
+const loadedTabs = { satisfactory: true, factorio: false, rimworld: false };
+
 // ==================== NAVIGATION & SUBTABS ====================
 document.querySelectorAll('.game-nav-item').forEach((btn) => {
   btn.addEventListener('click', () => {
@@ -155,6 +158,13 @@ document.querySelectorAll('.game-nav-item').forEach((btn) => {
     btn.classList.add('active');
     document.querySelectorAll('.game-panel').forEach((p) => p.classList.remove('active'));
     document.getElementById(`panel-${game}`).classList.add('active');
+    if (game === 'factorio' && !loadedTabs.factorio) {
+      loadedTabs.factorio = true;
+      loadFactorio();
+    } else if (game === 'rimworld' && !loadedTabs.rimworld) {
+      loadedTabs.rimworld = true;
+      loadRimworld();
+    }
   });
 });
 
@@ -1224,15 +1234,17 @@ document.getElementById('bug-btn-cancel').addEventListener('click', closeBugModa
 // ==================== INIT ====================
 async function refreshAll() {
   await refreshDetection();
-  await Promise.all([loadSatisfactory(), loadFactorio(), loadRimworld(), loadUpdaterInfo()]);
-  // Automatic startup update check -> prompts Ja / Nein modal if newer version exists!
-  window.api.updater.check().then((res) => {
-    if (res && res.updateAvailable) {
-      updaterStatus.textContent = res.message;
-      btnApplyUpdate.style.display = 'block';
-      openUpdateModal(res);
-    }
-  }).catch(() => {});
+  await Promise.all([loadSatisfactory(), loadUpdaterInfo()]);
+  // Automatic startup update check slightly deferred so UI is immediately interactive
+  setTimeout(() => {
+    window.api.updater.check().then((res) => {
+      if (res && res.updateAvailable) {
+        updaterStatus.textContent = res.message;
+        btnApplyUpdate.style.display = 'block';
+        openUpdateModal(res);
+      }
+    }).catch(() => {});
+  }, 1200);
 }
 
 refreshAll();
