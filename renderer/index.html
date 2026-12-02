@@ -103,7 +103,7 @@
             <button class="btn btn-primary btn-lg" data-launch="satisfactory">&#9654; Mit Optionen starten</button>
             <button class="btn btn-accent-soft btn-lg" id="sf-setup-all-mods">&#9881; Alle Satisfactory-Mods einrichten</button>
             <button class="btn btn-danger" id="sf-vanilla-btn" title="Entfernt alle Mods &amp; Patches sauber fuer normales Vanilla-Spiel">Vanilla (Alles aus)</button>
-            <button class="btn btn-ghost" id="sf-pick-install">Spiel-Ordner</button>
+            <button class="btn btn-ghost" id="sf-pick-install" title="Hauptordner mit FactoryGameSteam.exe / FactoryGame.exe waehlen (NICHT Dokumente)">Spiel-Ordner (mit .exe)</button>
           </div>
         </div>
 
@@ -388,7 +388,10 @@
             </div>
 
             <div class="info-box">
-              <div class="info-title">Aktive Mod-Ordner auf diesem PC</div>
+              <div class="info-title">Welcher Ordner ist der „Spiel-Ordner“?</div>
+              <p style="margin-bottom:6px;">Gemeint ist immer der <strong>Hauptordner, in dem <code>FactoryGameSteam.exe</code> bzw. <code>FactoryGame.exe</code> liegt</strong> &ndash; <strong>NICHT</strong> der Ordner <code>Dokumente</code>!</p>
+              <div>Beispiele: <code>C:\Program Files (x86)\Steam\steamapps\common\Satisfactory</code> oder <code>C:\Program Files\Epic Games\Satisfactory</code></div>
+              <div style="margin-top:8px;">Erkannter Spiel-Ordner: <code id="sf-guide-install-path">Wird geladen...</code></div>
               <div style="margin-top:4px;">Mods-Ordner: <code id="sf-guide-mods-path">Wird geladen...</code></div>
               <div style="margin-top:4px;">Eigene Patches: <code id="sf-guide-patches-path">Wird geladen...</code></div>
             </div>

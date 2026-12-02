@@ -283,8 +283,12 @@ async function loadSatisfactory() {
     ? `Aktiv (${own.activeCount}/${own.totalCount} Rezepte, v${own.version})`
     : `Aus (0/${own.totalCount} Rezepte)`;
 
+  const guideInstallEl = document.getElementById('sf-guide-install-path');
   const guideModsEl = document.getElementById('sf-guide-mods-path');
   const guidePatchesEl = document.getElementById('sf-guide-patches-path');
+  if (guideInstallEl) {
+    guideInstallEl.textContent = data.installDir || 'Noch nicht gefunden (bitte ueber "Spiel-Ordner (mit .exe)" waehlen)';
+  }
   if (guideModsEl) {
     guideModsEl.textContent = data.modLoader?.modsDir || 'Noch kein Spiel-Ordner ausgewaehlt';
   }
@@ -507,12 +511,16 @@ document.getElementById('sf-enable-console').addEventListener('click', async () 
 });
 
 document.getElementById('sf-pick-install').addEventListener('click', async () => {
-  const updated = await window.api.games.pickFolder('satisfactory', 'installDir');
-  if (updated) {
-    detectedGames = updated;
-    await refreshDetection();
-    await loadSatisfactory();
-    showToast('Satisfactory Spiel-Ordner gespeichert!', 'success');
+  try {
+    const updated = await window.api.games.pickFolder('satisfactory', 'installDir');
+    if (updated) {
+      detectedGames = updated;
+      await refreshDetection();
+      await loadSatisfactory();
+      showToast('Satisfactory Spiel-Ordner erfolgreich erkannt & gespeichert!', 'success');
+    }
+  } catch (err) {
+    showToast(err.message || 'Falscher Ordner ausgewaehlt.', 'error');
   }
 });
 

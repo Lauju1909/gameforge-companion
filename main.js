@@ -232,12 +232,44 @@ ipcMain.handle('games:openFolder', async (_event, folderPath) => {
 });
 
 ipcMain.handle('games:pickFolder', async (_event, gameId, key) => {
+  const titles = {
+    'satisfactory:installDir': 'Satisfactory Spiel-Ordner waehlen (enthaelt FactoryGameSteam.exe / FactoryGame.exe - NICHT Dokumente)',
+    'satisfactory:savesDir': 'Satisfactory Savegames-Ordner waehlen (enthaelt .sav Dateien)',
+    'factorio:modsDir': 'Factorio Mods-Ordner waehlen (z. B. AppData\\Roaming\\Factorio\\mods)',
+    'rimworld:savesDir': 'RimWorld Saves-Ordner waehlen (enthaelt .rws Dateien)',
+    'rimworld:modsDir': 'RimWorld Mods-Ordner waehlen (im RimWorld-Installationsordner)'
+  };
+
   const res = await dialog.showOpenDialog(mainWindow, {
+    title: titles[`${gameId}:${key}`] || 'Ordner auswaehlen',
     properties: ['openDirectory']
   });
   if (res.canceled || !res.filePaths.length) return null;
 
-  const chosen = res.filePaths[0];
+  let chosen = res.filePaths[0];
+
+  // Smart validation & auto-correction for Satisfactory install directory
+  if (gameId === 'satisfactory' && key === 'installDir') {
+    const hasExe = (dir) =>
+      fs.existsSync(path.join(dir, 'FactoryGameSteam.exe')) ||
+      fs.existsSync(path.join(dir, 'FactoryGame.exe')) ||
+      fs.existsSync(path.join(dir, 'FactoryGame', 'Binaries'));
+
+    if (!hasExe(chosen)) {
+      const parent1 = path.dirname(chosen);
+      const parent2 = path.dirname(parent1);
+      if (hasExe(parent1)) {
+        chosen = parent1;
+      } else if (hasExe(parent2)) {
+        chosen = parent2;
+      } else {
+        throw new Error(
+          'Das ist nicht der Satisfactory-Spiel- oder Mods-Ordner! Bitte waehle den Satisfactory-Ordner (mit FactoryGameSteam.exe / FactoryGame.exe) oder dessen FactoryGame\\Mods-Ordner - NICHT "Dokumente".'
+        );
+      }
+    }
+  }
+
   const settings = loadSettings();
   settings.customPaths = settings.customPaths || {};
   settings.customPaths[gameId] = settings.customPaths[gameId] || {};
