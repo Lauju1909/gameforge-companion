@@ -565,12 +565,13 @@ function getRecipeCatalog(installDir) {
 
 function computeCycleForRate(targetPerMin, baseProductAmount = 1) {
   const rate = Math.max(10, Math.min(60000, Number(targetPerMin) || 10000));
-  const baseAmt = Math.max(1, Math.min(50, Math.round(Number(baseProductAmount) || 1)));
-  // Prefer keeping the recipe's native product amount and adjusting ManufacturingDuration directly
-  // (proven 100% reliable in Satisfactory ContentLib for 100..2400/min!).
+  const baseAmt = Math.max(1, Math.round(Number(baseProductAmount) || 1));
+  // Prefer keeping the recipe's native product amount (even if >50, e.g. 52 Steel Screws or 100 Biomass)
+  // and adjusting ManufacturingDuration directly (proven 100% reliable in Satisfactory ContentLib!).
   // Only scale outputAmount upward when duration would drop below 0.05s.
   const minNeededAmount = Math.ceil((rate * 0.05) / 60);
-  const outputAmount = Math.min(50, Math.max(baseAmt, minNeededAmount));
+  const maxAllowed = Math.max(baseAmt, 50);
+  const outputAmount = Math.min(maxAllowed, Math.max(baseAmt, minNeededAmount));
   const duration = Math.max(0.05, Number(((outputAmount * 60) / rate).toFixed(4)));
   const changedAmount = outputAmount !== baseAmt;
   return { outputAmount, duration, rate, baseAmt, changedAmount };

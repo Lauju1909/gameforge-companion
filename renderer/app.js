@@ -368,9 +368,10 @@ function formatRate(val) {
 
 function computeCyclePreview(targetPerMin, baseProductAmount = 1) {
   const rate = Math.max(10, Math.min(60000, Number(targetPerMin) || 10000));
-  const baseAmt = Math.max(1, Math.min(50, Math.round(Number(baseProductAmount) || 1)));
+  const baseAmt = Math.max(1, Math.round(Number(baseProductAmount) || 1));
   const minNeededAmount = Math.ceil((rate * 0.05) / 60);
-  const outputAmount = Math.min(50, Math.max(baseAmt, minNeededAmount));
+  const maxAllowed = Math.max(baseAmt, 50);
+  const outputAmount = Math.min(maxAllowed, Math.max(baseAmt, minNeededAmount));
   const duration = Math.max(0.05, Number(((outputAmount * 60) / rate).toFixed(3)));
   return { outputAmount, duration, rate };
 }
