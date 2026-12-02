@@ -625,6 +625,10 @@ function renderRecipeAccordion() {
           }
           if (val >= 10) {
             appSettings.satisfactory.recipeOverrides[r.id].ratePerMin = Math.min(60000, Math.round(val));
+            // If the category is OFF (Spiel-Standard) and the user types a custom speed, auto-enable this single recipe!
+            if (!isOn) {
+              appSettings.satisfactory.recipeOverrides[r.id].enabled = true;
+            }
           } else {
             delete appSettings.satisfactory.recipeOverrides[r.id].ratePerMin;
             if (typeof appSettings.satisfactory.recipeOverrides[r.id].enabled !== 'boolean') {
