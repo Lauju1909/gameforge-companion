@@ -25,6 +25,9 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Run automatic CI Guardrail tests
+        run: node test/ci-lint.js
+
       - name: Build Windows portable EXE
         run: npm run build:exe
 

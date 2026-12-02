@@ -9,6 +9,7 @@ const ficsit = require('../services/ficsit');
 const factorio = require('../services/factorio');
 const rimworld = require('../services/rimworld');
 const updater = require('../services/updater');
+const { assertValidContentLibPatch, runCiChecks } = require('./ci-lint');
 
 async function run() {
   console.log('=== 1. Generate & Validate 38 Satisfactory Repo Mod Files + Manifest ===');
@@ -91,11 +92,24 @@ async function run() {
   assert.strictEqual(ficsitActiveStatus.vanillaMode, false, 'Expected vanillaMode=false after install');
   console.log(`PASS: SMM-safe re-enable verified (SML, ContentLib, UtilityMod, EasyCheat + ${fullDeploy.count} ALL-recipe patches active).`);
 
+  // Verify strict ContentLib validation (NO // inside JSON, NO $schema, exact math) on ALL 291 patches!
+  for (const r of catalog.recipes) {
+    const pRaw = fs.readFileSync(path.join(fullDeploy.targetDir, `GameForge_Patch_All_${r.id}.json`), 'utf8');
+    assertValidContentLibPatch(`GameForge_Patch_All_${r.id}.json`, pRaw, { requireFullItemPaths: true });
+  }
+  console.log(`PASS: All ${catalog.recipes.length} live Satisfactory patches passed strict ContentLib parser validation (0 // errors)!`);
+
   // Test Free HUB/MAM Unlocks & Free Building + Clean Remove
   const hubRes = sfMod.deployFreeHubUnlocks(sfInstallDir, true);
   assert.ok(hubRes.count >= 300, `Expected 300+ HUB/MAM/Shop schematics, got ${hubRes.count}`);
+  for (const f of fs.readdirSync(hubRes.schematicDir).filter((x) => x.startsWith('GameForge_Schematic_'))) {
+    assertValidContentLibPatch(f, fs.readFileSync(path.join(hubRes.schematicDir, f), 'utf8'));
+  }
   const buildRes = sfMod.deployFreeBuilding(sfInstallDir, true);
   assert.ok(buildRes.count >= 200, `Expected 200+ BuildGun recipes, got ${buildRes.count}`);
+  for (const f of fs.readdirSync(buildRes.targetDir).filter((x) => x.startsWith('GameForge_Build_'))) {
+    assertValidContentLibPatch(f, fs.readFileSync(path.join(buildRes.targetDir, f), 'utf8'));
+  }
   const stWithAll = sfMod.getInstalledStatus(sfInstallDir);
   assert.strictEqual(stWithAll.freeHubActive, true);
   assert.strictEqual(stWithAll.freeBuildingActive, true);
