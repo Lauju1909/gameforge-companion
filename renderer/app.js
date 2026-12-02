@@ -1700,7 +1700,18 @@ async function submitBugReport(mode) {
       includeLogs: bugIncludeLogs.checked,
       sendDirect: mode === 'direct',
       openGithub: mode === 'github',
-      openFolder: mode === 'file'
+      openFolder: mode === 'file',
+      uiSnapshot: {
+        satisfactoryForm: readSatisfactoryForm(),
+        freeHubUnlocks: Boolean(document.getElementById('sf-freeHubUnlocks')?.checked),
+        freeBuilding: Boolean(document.getElementById('sf-freeBuilding')?.checked),
+        targetRateInputValue: document.getElementById('sf-target-rate')?.value,
+        modeSelectValue: document.getElementById('sf-ownmod-mode')?.value,
+        profileSelectValue: document.getElementById('sf-profile-select')?.value,
+        autoSend: Boolean(document.getElementById('sf-autoSend')?.checked),
+        autoBackup: Boolean(document.getElementById('sf-autoBackup')?.checked),
+        appSettingsSatisfactory: appSettings.satisfactory
+      }
     });
     closeBugModal();
     bugTitleInput.value = '';

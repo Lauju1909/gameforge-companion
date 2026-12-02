@@ -14,13 +14,51 @@ function sanitizeText(text) {
   return String(text || '').replace(new RegExp(`([\\\\/]Users[\\\\/])${escaped}`, 'gi'), '$1<USER>');
 }
 
-function readContentLibLines(filePath, maxLines = 120) {
+const actionHistory = [];
+const MAX_ACTION_HISTORY = 120;
+
+function recordAction(action, payload = null, result = null) {
+  try {
+    actionHistory.push({
+      time: new Date().toISOString(),
+      action,
+      payload: payload !== null ? sanitizeText(JSON.stringify(payload)).slice(0, 600) : undefined,
+      result: result !== null ? sanitizeText(JSON.stringify(result)).slice(0, 600) : undefined
+    });
+    if (actionHistory.length > MAX_ACTION_HISTORY) {
+      actionHistory.splice(0, actionHistory.length - MAX_ACTION_HISTORY);
+    }
+  } catch {
+    // ignore
+  }
+}
+
+function getActionHistory() {
+  return [...actionHistory];
+}
+
+function readLogHead(filePath, maxLines = 80) {
+  if (!filePath || !fs.existsSync(filePath)) return null;
+  try {
+    const fd = fs.openSync(filePath, 'r');
+    const buf = Buffer.alloc(32 * 1024);
+    const bytes = fs.readSync(fd, buf, 0, buf.length, 0);
+    fs.closeSync(fd);
+    const lines = buf.slice(0, bytes).toString('utf8').split(/\r?\n/);
+    return sanitizeText(lines.slice(0, maxLines).join('\n').trim());
+  } catch {
+    return null;
+  }
+}
+
+function readContentLibLines(filePath, maxLines = 250) {
   if (!filePath || !fs.existsSync(filePath)) return null;
   try {
     const raw = fs.readFileSync(filePath, 'utf8');
     const matches = raw
       .split(/\r?\n/)
-      .filter((line) => /ContentLib|GameForge|RecipePatch|SchematicPatch|LogSML/i.test(line));
+      .filter((line) => /ContentLib|GameForge|RecipePatch|SchematicPatch|LogSML|EasyCheat|UtilityMod|Error:|Warning:/i.test(line))
+      .filter((line) => !/LogEOSSDK|LogHttp|LogSynthBenchmark/i.test(line));
     if (!matches.length) return null;
     return sanitizeText(matches.slice(0, maxLines).join('\n').trim());
   } catch {
@@ -52,7 +90,7 @@ function getGameLogPaths() {
   const appData = process.env.APPDATA || path.join(os.homedir(), 'AppData', 'Roaming');
   const localLow = path.join(os.homedir(), 'AppData', 'LocalLow');
 
-  return [
+  const list = [
     {
       id: 'satisfactory',
       label: 'Satisfactory Spiel-Log (FactoryGame.log)',
@@ -69,11 +107,44 @@ function getGameLogPaths() {
       path: path.join(appData, 'Factorio', 'factorio-current.log')
     },
     {
+      id: 'factorio-prev',
+      label: 'Factorio Vorheriges Log (factorio-previous.log)',
+      path: path.join(appData, 'Factorio', 'factorio-previous.log')
+    },
+    {
       id: 'rimworld',
       label: 'RimWorld Spiel-Log (Player.log)',
       path: path.join(localLow, 'Ludeon Studios', 'RimWorld by Ludeon Studios', 'Player.log')
+    },
+    {
+      id: 'rimworld-prev',
+      label: 'RimWorld Vorheriges Log (Player-prev.log)',
+      path: path.join(localLow, 'Ludeon Studios', 'RimWorld by Ludeon Studios', 'Player-prev.log')
     }
   ];
+
+  // Also include the newest backup FactoryGame-backup-*.log if present
+  const sfLogsDir = path.join(localAppData, 'FactoryGame', 'Saved', 'Logs');
+  if (fs.existsSync(sfLogsDir)) {
+    try {
+      const backups = fs
+        .readdirSync(sfLogsDir)
+        .filter((f) => /^FactoryGame-backup-.*\.log$/i.test(f))
+        .map((f) => ({ f, mtime: fs.statSync(path.join(sfLogsDir, f)).mtimeMs }))
+        .sort((a, b) => b.mtime - a.mtime);
+      if (backups.length) {
+        list.splice(1, 0, {
+          id: 'satisfactory-backup',
+          label: `Satisfactory Vorheriges Log (${backups[0].f})`,
+          path: path.join(sfLogsDir, backups[0].f)
+        });
+      }
+    } catch {
+      // ignore
+    }
+  }
+
+  return list;
 }
 
 function listAvailableLogs() {
@@ -118,18 +189,32 @@ function createBugReport({
   ];
 
   const collectedLogs = [];
+  if (actionHistory.length) {
+    sections.push(
+      '',
+      `## App-Aktionsprotokoll (Was wurde gedrueckt / uebergeben, letzte ${actionHistory.length} Aktionen)`,
+      '```json',
+      sanitizeText(JSON.stringify(actionHistory, null, 2)),
+      '```'
+    );
+  }
+
   if (includeLogs) {
     for (const logDef of getGameLogPaths()) {
       const tail = readLogTail(logDef.path, 150);
       if (tail) {
         collectedLogs.push(logDef.label);
-        sections.push('', `## Log: ${logDef.label}`, '```text', tail, '```');
-      }
-      if (logDef.id === 'satisfactory') {
-        const clLines = readContentLibLines(logDef.path, 120);
-        if (clLines) {
-          sections.push('', '## Satisfactory ContentLib / Mod-Start-Log', '```text', clLines, '```');
+        if (logDef.id === 'satisfactory' || logDef.id === 'satisfactory-backup') {
+          const head = readLogHead(logDef.path, 60);
+          if (head) {
+            sections.push('', `## Start (${logDef.label})`, '```text', head, '```');
+          }
+          const clLines = readContentLibLines(logDef.path, 250);
+          if (clLines) {
+            sections.push('', `## Mods, ContentLib & Fehler (${logDef.label})`, '```text', clLines, '```');
+          }
         }
+        sections.push('', `## Ende (${logDef.label})`, '```text', tail, '```');
       }
     }
   }
@@ -207,6 +292,8 @@ function sendToNtfy({ title, game, description, reportFile, fullReport }) {
 module.exports = {
   NTFY_TOPIC,
   NTFY_URL,
+  recordAction,
+  getActionHistory,
   listAvailableLogs,
   createBugReport,
   sendToNtfy

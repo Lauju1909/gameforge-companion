@@ -300,7 +300,9 @@ ipcMain.handle('settings:save', (_event, partial) => {
           : { ...current.satisfactory.recipeOverrides }
     }
   });
-  return saveSettings(next);
+  const saved = saveSettings(next);
+  diagnostics.recordAction('settings:save', partial, { targetRatePerMin: saved.satisfactory?.targetRatePerMin, mode: saved.satisfactory?.mode });
+  return saved;
 });
 
 // Game detection & launch
@@ -318,6 +320,7 @@ ipcMain.handle('games:launch', async (_event, payload) => {
   if (!game) throw new Error('Unbekanntes Spiel.');
 
   const actions = [];
+  diagnostics.recordAction('games:launch:start', { gameId, options });
 
   // Automatic pre-launch preparation per game
   if (gameId === 'factorio') {
@@ -701,7 +704,7 @@ ipcMain.handle('satisfactory:toggleOwnMod', (_event, payload = {}) => {
   const settings = loadSettings();
   const sfCfg = settings.satisfactory || {};
   const detected = getDetectedGames();
-  return satisfactoryMod.deployToGame(
+  const res = satisfactoryMod.deployToGame(
     detected.satisfactory.install.installDir,
     Boolean(payload.enabled),
     payload.categories || sfCfg.categories,
@@ -709,18 +712,22 @@ ipcMain.handle('satisfactory:toggleOwnMod', (_event, payload = {}) => {
     Number(payload.targetPerMin) || sfCfg.targetRatePerMin || 10000,
     payload.recipeOverrides || sfCfg.recipeOverrides || {}
   );
+  diagnostics.recordAction('satisfactory:toggleOwnMod', payload, { deployed: res.deployed, count: res.count, targetPerMin: res.targetPerMin });
+  return res;
 });
 
 ipcMain.handle('satisfactory:toggleFreeHub', (_event, enabled) => {
-  const settings = loadSettings();
-  const detected = detector.detectAllGames(settings.customPaths || {});
-  return satisfactoryMod.deployFreeHubUnlocks(detected.satisfactory.install.installDir, Boolean(enabled));
+  const detected = getDetectedGames();
+  const res = satisfactoryMod.deployFreeHubUnlocks(detected.satisfactory.install.installDir, Boolean(enabled));
+  diagnostics.recordAction('satisfactory:toggleFreeHub', { enabled }, { deployed: res.deployed, count: res.count });
+  return res;
 });
 
 ipcMain.handle('satisfactory:toggleFreeBuilding', (_event, enabled) => {
-  const settings = loadSettings();
-  const detected = detector.detectAllGames(settings.customPaths || {});
-  return satisfactoryMod.deployFreeBuilding(detected.satisfactory.install.installDir, Boolean(enabled));
+  const detected = getDetectedGames();
+  const res = satisfactoryMod.deployFreeBuilding(detected.satisfactory.install.installDir, Boolean(enabled));
+  diagnostics.recordAction('satisfactory:toggleFreeBuilding', { enabled }, { deployed: res.deployed, count: res.count });
+  return res;
 });
 
 ipcMain.handle('satisfactory:checkOwnModUpdate', async () => {
@@ -802,12 +809,12 @@ ipcMain.handle('diagnostics:createReport', async (_event, payload) => {
   const ownModStat = satisfactoryMod.getInstalledStatus(sfInstall);
 
   const activePatchSamples = [];
+  let allPatchFiles = [];
   if (ownModStat.targetDir && fs.existsSync(ownModStat.targetDir)) {
-    const files = fs
+    allPatchFiles = fs
       .readdirSync(ownModStat.targetDir)
-      .filter((f) => f.startsWith('GameForge_Patch_') && f.endsWith('.json'))
-      .slice(0, 5);
-    for (const f of files) {
+      .filter((f) => f.startsWith('GameForge_Patch_') && f.endsWith('.json'));
+    for (const f of allPatchFiles.slice(0, 10)) {
       try {
         activePatchSamples.push({
           file: f,
@@ -817,6 +824,14 @@ ipcMain.handle('diagnostics:createReport', async (_event, payload) => {
     }
   }
 
+  let installedMods = [];
+  const modsDir = sfInstall ? path.join(sfInstall, 'FactoryGame', 'Mods') : null;
+  if (modsDir && fs.existsSync(modsDir)) {
+    try {
+      installedMods = fs.readdirSync(modsDir);
+    } catch {}
+  }
+
   const report = diagnostics.createBugReport({
     title: payload?.title,
     game: payload?.game,
@@ -824,11 +839,17 @@ ipcMain.handle('diagnostics:createReport', async (_event, payload) => {
     includeLogs: payload?.includeLogs !== false,
     appVersion: updater.getLocalVersion(),
     diagnosticsSummary: {
+      uiSnapshot: payload?.uiSnapshot || null,
       satisfactory: {
         found: detected.satisfactory.install.found,
+        installDir: sfInstall,
         activeProfile: ficsitStat.activeProfile,
+        profiles: ficsitStat.profiles,
         vanillaMode: ficsitStat.vanillaMode,
+        installedMods,
         ownModRecipes: ownModStat.activeCount,
+        allPatchFilesCount: allPatchFiles.length,
+        allPatchFilesSample: allPatchFiles.slice(0, 25),
         freeHubActive: ownModStat.freeHubActive,
         freeBuildingActive: ownModStat.freeBuildingActive,
         savedSettings: settings.satisfactory,
