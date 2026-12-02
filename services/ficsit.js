@@ -204,14 +204,69 @@ function updateFicsitProfile(modRefs, profileName = 'Default', enabled = true) {
   return { profilesPath, profileName };
 }
 
+function listProfiles() {
+  const profilesPath = path.join(getFicsitConfigDir(), 'profiles.json');
+  const data = readJsonSafe(profilesPath);
+  if (!data || !data.profiles || typeof data.profiles !== 'object') {
+    return { profiles: ['Default'], selectedProfile: 'Default' };
+  }
+  const names = Object.keys(data.profiles);
+  if (!names.length) names.push('Default');
+  return {
+    profiles: names,
+    selectedProfile: data.selected_profile && names.includes(data.selected_profile) ? data.selected_profile : names[0]
+  };
+}
+
+async function selectProfile(_userDataDir, profileName, installDir = null) {
+  const cleanName = String(profileName || '').trim();
+  if (!cleanName) throw new Error('Ungueltiger Profilname.');
+
+  const cfgDir = getFicsitConfigDir();
+  fs.mkdirSync(cfgDir, { recursive: true });
+  const profilesPath = path.join(cfgDir, 'profiles.json');
+
+  let data = readJsonSafe(profilesPath) || { profiles: {}, selected_profile: cleanName, version: 0 };
+  if (!data.profiles || typeof data.profiles !== 'object') data.profiles = {};
+  if (!data.profiles[cleanName]) {
+    data.profiles[cleanName] = { mods: {}, name: cleanName, required_targets: null };
+  }
+  data.selected_profile = cleanName;
+  fs.writeFileSync(profilesPath, JSON.stringify(data, null, 2), 'utf8');
+
+  if (installDir) {
+    const instPath = path.join(cfgDir, 'installations.json');
+    const instData = readJsonSafe(instPath);
+    if (instData && Array.isArray(instData.installations)) {
+      const target = normalizeWinPath(installDir);
+      const match = instData.installations.find((i) => normalizeWinPath(i.path) === target);
+      if (match) {
+        match.profile = cleanName;
+        fs.writeFileSync(instPath, JSON.stringify(instData, null, 2), 'utf8');
+      }
+    }
+  }
+
+  return listProfiles();
+}
+
+async function createProfile(userDataDir, profileName, installDir = null) {
+  const cleanName = String(profileName || '').trim();
+  if (!cleanName) throw new Error('Bitte einen Profilnamen eingeben.');
+  if (cleanName.length > 40) throw new Error('Profilname ist zu lang (max. 40 Zeichen).');
+  return selectProfile(userDataDir, cleanName, installDir);
+}
+
 async function getStatus(userDataDir, installDir = null) {
   const binPath = getBinPath(userDataDir);
   const existing = installDir ? findExistingInstallation(installDir) : null;
+  const prof = listProfiles();
   return {
     cliInstalled: fs.existsSync(binPath),
     binPath,
     registeredInFicsit: Boolean(existing),
-    activeProfile: existing?.profile || 'Default',
+    activeProfile: existing?.profile || prof.selectedProfile || 'Default',
+    profiles: prof.profiles,
     vanillaMode: Boolean(existing?.vanilla),
     recommendedMods: RECOMMENDED_MODS
   };
@@ -221,7 +276,8 @@ async function installModPack(
   userDataDir,
   modRefs = ['ContentLib', 'UtilityMod', 'EasyCheat'],
   installDir = null,
-  emit = () => {}
+  emit = () => {},
+  requestedProfile = null
 ) {
   if (!installDir || !fs.existsSync(installDir)) {
     throw new Error(
@@ -239,7 +295,7 @@ async function installModPack(
 
   // Detect if SMM or ficsit-cli already registered this Satisfactory installation
   let existing = findExistingInstallation(installDir);
-  const activeProfile = existing?.profile || 'Default';
+  const activeProfile = String(requestedProfile || existing?.profile || listProfiles().selectedProfile || 'Default').trim();
 
   if (existing) {
     push({
@@ -247,13 +303,17 @@ async function installModPack(
       step: `Bestehende Mod-Manager-Installation erkannt (Profil: ${activeProfile}).`,
       log: `[SMM-Kompatibel] Installation bereits registriert (Profil: "${activeProfile}"). Andere Mods bleiben erhalten.`
     });
+    if (existing.profile !== activeProfile) {
+      await selectProfile(userDataDir, activeProfile, installDir);
+      push({ percent: 44, step: `Profil auf "${activeProfile}" gewechselt.`, log: `[Profil] Aktives Profil -> "${activeProfile}"` });
+    }
   } else {
     push({
       percent: 40,
       step: 'Registriere Satisfactory-Installationsordner...',
-      log: `[Install] Registriere "${installDir}"`
+      log: `[Install] Registriere "${installDir}" mit Profil "${activeProfile}"`
     });
-    await runCliStreaming(binPath, ['installation', 'add', installDir], (line) => {
+    await runCliStreaming(binPath, ['installation', 'add', installDir, activeProfile], (line) => {
       push({ percent: 45, step: 'Satisfactory-Ordner registriert.', log: line });
     });
     existing = findExistingInstallation(installDir);
@@ -344,6 +404,9 @@ async function setVanillaMode(userDataDir, installDir, vanilla = true, emit = ()
 
 module.exports = {
   RECOMMENDED_MODS,
+  listProfiles,
+  selectProfile,
+  createProfile,
   getStatus,
   ensureCli,
   installModPack,

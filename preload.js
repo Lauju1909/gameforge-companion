@@ -50,6 +50,8 @@ contextBridge.exposeInMainWorld('api', {
     toggleOwnMod: (payload) => ipcRenderer.invoke('satisfactory:toggleOwnMod', payload),
     updateOwnMod: (categories) => ipcRenderer.invoke('satisfactory:updateOwnMod', categories),
     setVanilla: (vanilla) => ipcRenderer.invoke('satisfactory:setVanilla', vanilla),
+    selectProfile: (profileName) => ipcRenderer.invoke('satisfactory:selectProfile', profileName),
+    createProfile: (profileName) => ipcRenderer.invoke('satisfactory:createProfile', profileName),
     onInstallProgress: (callback) => {
       const handler = (_event, payload) => callback(payload);
       ipcRenderer.on('satisfactory:installProgress', handler);

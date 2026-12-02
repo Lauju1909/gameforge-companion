@@ -108,11 +108,17 @@
         </div>
 
         <div class="status-strip">
-          <div style="display:flex;gap:16px;flex-wrap:wrap;align-items:center;">
+          <div style="display:flex;gap:14px;flex-wrap:wrap;align-items:center;">
             <span>Mod-Loader: <strong id="sf-sml-state">Pruefe...</strong></span>
             <span>Eigene Mod: <strong id="sf-ownmod-state">Pruefe...</strong></span>
           </div>
-          <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
+          <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+            <label for="sf-profile-select" style="font-size:12px;color:var(--text-muted);">SMM-Profil:</label>
+            <select id="sf-profile-select" class="select-input select-sm" aria-label="Satisfactory Mod-Manager Profil auswaehlen">
+              <option value="Default">Default</option>
+            </select>
+            <input type="text" id="sf-new-profile-name" class="text-input-sm" placeholder="Neues Profil..." aria-label="Name fuer neues SMM Profil" />
+            <button class="btn btn-secondary btn-sm" id="sf-create-profile-btn">+ Erstellen</button>
             <label style="display:flex;align-items:center;gap:6px;font-size:12px;cursor:pointer;">
               <input type="checkbox" id="sf-autoSend" checked /> Auto-Send
             </label>

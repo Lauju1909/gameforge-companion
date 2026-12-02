@@ -721,6 +721,22 @@ input[type="range"] {
   outline: none;
 }
 
+.select-sm {
+  padding: 5px 8px;
+  font-size: 12px;
+}
+
+.text-input-sm {
+  background: #0d1118;
+  color: var(--text-main);
+  border: 1px solid var(--border-hover);
+  border-radius: 8px;
+  padding: 5px 8px;
+  font-size: 12px;
+  width: 125px;
+  outline: none;
+}
+
 .divider {
   height: 1px;
   background: var(--border);

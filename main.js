@@ -434,6 +434,7 @@ ipcMain.handle('satisfactory:ficsitStatus', () => {
 ipcMain.handle('satisfactory:installModPack', async (_event, payload) => {
   const modRefs = Array.isArray(payload) ? payload : payload?.modRefs || ['ContentLib', 'UtilityMod', 'EasyCheat'];
   const categories = Array.isArray(payload) ? null : payload?.categories || null;
+  const profileName = Array.isArray(payload) ? null : payload?.profileName || null;
 
   const settings = loadSettings();
   const detected = detector.detectAllGames(settings.customPaths || {});
@@ -445,7 +446,7 @@ ipcMain.handle('satisfactory:installModPack', async (_event, payload) => {
     }
   };
 
-  const res = await ficsit.installModPack(app.getPath('userData'), modRefs, installDir, emit);
+  const res = await ficsit.installModPack(app.getPath('userData'), modRefs, installDir, emit, profileName);
 
   emit({
     percent: 96,
@@ -493,6 +494,18 @@ ipcMain.handle('satisfactory:setVanilla', async (_event, vanilla) => {
     satisfactoryMod.deployToGame(installDir, false);
   }
   return ficsit.setVanillaMode(app.getPath('userData'), installDir, Boolean(vanilla), emit);
+});
+
+ipcMain.handle('satisfactory:selectProfile', async (_event, profileName) => {
+  const settings = loadSettings();
+  const detected = detector.detectAllGames(settings.customPaths || {});
+  return ficsit.selectProfile(app.getPath('userData'), profileName, detected.satisfactory.install.installDir);
+});
+
+ipcMain.handle('satisfactory:createProfile', async (_event, profileName) => {
+  const settings = loadSettings();
+  const detected = detector.detectAllGames(settings.customPaths || {});
+  return ficsit.createProfile(app.getPath('userData'), profileName, detected.satisfactory.install.installDir);
 });
 
 // GitHub Updater handlers

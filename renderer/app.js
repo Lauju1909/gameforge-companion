@@ -278,6 +278,20 @@ async function loadSatisfactory() {
     document.getElementById('sf-sml-state').textContent = 'Nicht installiert';
   }
 
+  const profSelect = document.getElementById('sf-profile-select');
+  if (profSelect) {
+    const profiles = fsStat.profiles?.length ? fsStat.profiles : ['Default'];
+    const activeProf = fsStat.activeProfile || profiles[0];
+    profSelect.innerHTML = '';
+    for (const name of profiles) {
+      const opt = document.createElement('option');
+      opt.value = name;
+      opt.textContent = name;
+      if (name === activeProf) opt.selected = true;
+      profSelect.appendChild(opt);
+    }
+  }
+
   const own = data.ownMod || {};
   document.getElementById('sf-ownmod-state').textContent = own.installed
     ? `Aktiv (${own.activeCount}/${own.totalCount} Rezepte, v${own.version})`
@@ -421,12 +435,14 @@ document.getElementById('sf-setup-all-mods').addEventListener('click', async (e)
   try {
     await window.api.satisfactory.saveProfile(readSatisfactoryForm());
     await window.api.satisfactory.enableConsole();
+    const selectedProfile = document.getElementById('sf-profile-select')?.value || 'Default';
     const res = await window.api.satisfactory.installModPack({
       modRefs: ['ContentLib', 'UtilityMod', 'EasyCheat'],
-      categories: readSatisfactoryCategories()
+      categories: readSatisfactoryCategories(),
+      profileName: selectedProfile
     });
     await loadSatisfactory();
-    showToast(`Alle Satisfactory-Mods eingerichtet (${res.ownModDeploy?.count || 0} eigene Rezepte aktiv)!`, 'success');
+    showToast(`Alle Satisfactory-Mods im Profil "${selectedProfile}" eingerichtet (${res.ownModDeploy?.count || 0} eigene Rezepte aktiv)!`, 'success');
   } catch (err) {
     sfProgressStep.textContent = 'Fehler bei der Einrichtung';
     sfProgressLog.textContent += `\n[FEHLER] ${err.message || 'Unbekannter Fehler'}`;
@@ -507,6 +523,31 @@ document.getElementById('sf-enable-console').addEventListener('click', async () 
     showToast(`Konsole in Input.ini freigeschaltet (Taste: ${res.consoleKey})!`, 'success');
   } catch (err) {
     showToast(err.message || 'Input.ini konnte nicht geschrieben werden.', 'error');
+  }
+});
+
+document.getElementById('sf-profile-select').addEventListener('change', async (e) => {
+  const chosen = e.target.value;
+  try {
+    await window.api.satisfactory.selectProfile(chosen);
+    await loadSatisfactory();
+    showToast(`SMM-Profil auf "${chosen}" gewechselt!`, 'success');
+  } catch (err) {
+    showToast(err.message || 'Profil konnte nicht gewechselt werden.', 'error');
+  }
+});
+
+document.getElementById('sf-create-profile-btn').addEventListener('click', async () => {
+  const input = document.getElementById('sf-new-profile-name');
+  const name = input.value.trim();
+  if (!name) return showToast('Bitte zuerst einen Namen fuer das neue Profil eingeben.', 'error');
+  try {
+    await window.api.satisfactory.createProfile(name);
+    input.value = '';
+    await loadSatisfactory();
+    showToast(`Neues SMM-Profil "${name}" erstellt & aktiviert!`, 'success');
+  } catch (err) {
+    showToast(err.message || 'Profil konnte nicht erstellt werden.', 'error');
   }
 });
 
