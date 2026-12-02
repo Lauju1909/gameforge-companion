@@ -129,20 +129,65 @@ function getSettingsPath() {
   return path.join(app.getPath('userData'), 'settings.json');
 }
 
+const DEFAULT_APP_SETTINGS = {
+  customPaths: {},
+  ui: {
+    highContrast: false,
+    speech: false
+  },
+  satisfactory: {
+    targetRatePerMin: 10000,
+    mode: 'rate',
+    autoSend: true,
+    autoBackup: true,
+    categories: {
+      smelter: true,
+      constructor: true,
+      assembler: true,
+      manufacturer: true,
+      refinery: true,
+      spaceElevator: true
+    },
+    recipeOverrides: {}
+  }
+};
+
+function mergeSettings(raw = {}) {
+  const sf = raw.satisfactory || {};
+  return {
+    ...DEFAULT_APP_SETTINGS,
+    ...raw,
+    customPaths: { ...(raw.customPaths || {}) },
+    ui: { ...DEFAULT_APP_SETTINGS.ui, ...(raw.ui || {}) },
+    satisfactory: {
+      ...DEFAULT_APP_SETTINGS.satisfactory,
+      ...sf,
+      categories: {
+        ...DEFAULT_APP_SETTINGS.satisfactory.categories,
+        ...(sf.categories || {})
+      },
+      recipeOverrides: { ...(sf.recipeOverrides || {}) }
+    }
+  };
+}
+
 function loadSettings() {
   const file = getSettingsPath();
   if (fs.existsSync(file)) {
     try {
-      return JSON.parse(fs.readFileSync(file, 'utf8'));
+      return mergeSettings(JSON.parse(fs.readFileSync(file, 'utf8')));
     } catch {
-      return { customPaths: {} };
+      return mergeSettings({});
     }
   }
-  return { customPaths: {} };
+  return mergeSettings({});
 }
 
 function saveSettings(settings) {
-  fs.writeFileSync(getSettingsPath(), JSON.stringify(settings, null, 2), 'utf8');
+  const merged = mergeSettings(settings);
+  fs.mkdirSync(path.dirname(getSettingsPath()), { recursive: true });
+  fs.writeFileSync(getSettingsPath(), JSON.stringify(merged, null, 2), 'utf8');
+  return merged;
 }
 
 function createWindow() {
@@ -225,13 +270,6 @@ ipcMain.handle('hotkeys:toggle', () => {
   hotkeysEnabled = !hotkeysEnabled;
   if (hotkeysEnabled) {
     registerTrainerHotkeys();
-
-  // Silently sync any user-created Desktop/Start Menu shortcuts slightly after startup so UI opens instantly
-  if (process.env.PORTABLE_EXECUTABLE_FILE) {
-    setTimeout(() => {
-      updater.updateAllExistingShortcuts(process.env.PORTABLE_EXECUTABLE_FILE).catch(() => {});
-    }, 2000);
-  }
   } else {
     unregisterTrainerHotkeys();
   }
@@ -239,6 +277,31 @@ ipcMain.handle('hotkeys:toggle', () => {
 });
 
 ipcMain.handle('hotkeys:status', () => hotkeysEnabled);
+
+// Persistent App Settings
+ipcMain.handle('settings:load', () => loadSettings());
+ipcMain.handle('settings:save', (_event, partial) => {
+  const current = loadSettings();
+  const next = mergeSettings({
+    ...current,
+    ...(partial || {}),
+    customPaths: { ...current.customPaths, ...(partial?.customPaths || {}) },
+    ui: { ...current.ui, ...(partial?.ui || {}) },
+    satisfactory: {
+      ...current.satisfactory,
+      ...(partial?.satisfactory || {}),
+      categories: {
+        ...current.satisfactory.categories,
+        ...(partial?.satisfactory?.categories || {})
+      },
+      recipeOverrides:
+        partial?.satisfactory && 'recipeOverrides' in partial.satisfactory
+          ? { ...(partial.satisfactory.recipeOverrides || {}) }
+          : { ...current.satisfactory.recipeOverrides }
+    }
+  });
+  return saveSettings(next);
+});
 
 // Game detection & launch
 ipcMain.handle('games:detect', (_event, forceRefresh = false) => {
@@ -274,15 +337,21 @@ ipcMain.handle('games:launch', async (_event, payload) => {
     satisfactory.enableConsoleInConfig(game.dataPaths.configDir);
     actions.push('Profil gespeichert & Konsole (F6) aktiviert');
 
+    const sfSettings = settings.satisfactory || {};
     const modDeploy = satisfactoryMod.deployToGame(
       game.install.installDir,
       Boolean(options.infiniteMachines),
-      options.categories
+      options.categories || sfSettings.categories,
+      options.mode || sfSettings.mode || 'rate',
+      Number(options.targetPerMin) || sfSettings.targetRatePerMin || 10000,
+      options.recipeOverrides || sfSettings.recipeOverrides || {}
     );
     if (modDeploy.deployed) {
-      actions.push(`Eigene Maschinen-Mod (${modDeploy.count} Rezepte) aktiv`);
+      actions.push(
+        `Maschinen-Turbo (${modDeploy.count} Rezepte auf ${modDeploy.targetPerMin.toLocaleString('de-DE')} / Min) aktiv`
+      );
     } else if (modDeploy.removed) {
-      actions.push('Eigene Maschinen-Mod sauber deaktiviert (Vanilla-Rezepte)');
+      actions.push('Maschinen-Turbo sauber deaktiviert (Normale Rezepte)');
     }
 
     if (saved.generatedCommands.length) {
@@ -541,13 +610,26 @@ ipcMain.handle('satisfactory:ficsitStatus', () => {
   return ficsit.getStatus(app.getPath('userData'));
 });
 
-ipcMain.handle('satisfactory:installModPack', async (_event, payload) => {
-  const modRefs = Array.isArray(payload) ? payload : payload?.modRefs || ['ContentLib', 'UtilityMod', 'EasyCheat'];
-  const categories = Array.isArray(payload) ? null : payload?.categories || null;
-  const profileName = Array.isArray(payload) ? null : payload?.profileName || null;
+ipcMain.handle('satisfactory:recipes', () => {
+  const detected = getDetectedGames();
+  return satisfactoryMod.getRecipeCatalog(detected.satisfactory.install.installDir);
+});
 
+ipcMain.handle('satisfactory:installModPack', async (_event, payload) => {
   const settings = loadSettings();
-  const detected = detector.detectAllGames(settings.customPaths || {});
+  const sfCfg = settings.satisfactory || {};
+  const modRefs = Array.isArray(payload) ? payload : payload?.modRefs || ['ContentLib', 'UtilityMod', 'EasyCheat'];
+  const categories = Array.isArray(payload) ? sfCfg.categories : payload?.categories || sfCfg.categories;
+  const profileName = Array.isArray(payload) ? null : payload?.profileName || null;
+  const mode = Array.isArray(payload) ? sfCfg.mode : payload?.mode || sfCfg.mode || 'rate';
+  const targetPerMin = Array.isArray(payload)
+    ? sfCfg.targetRatePerMin
+    : Number(payload?.targetPerMin) || sfCfg.targetRatePerMin || 10000;
+  const recipeOverrides = Array.isArray(payload)
+    ? sfCfg.recipeOverrides
+    : payload?.recipeOverrides || sfCfg.recipeOverrides || {};
+
+  const detected = getDetectedGames();
   const installDir = detected.satisfactory.install.installDir;
 
   const emit = (p) => {
@@ -563,26 +645,28 @@ ipcMain.handle('satisfactory:installModPack', async (_event, payload) => {
     step: 'Installiere eigene ContentLib Maschinen-Mod...',
     log: '[GameForge] Schreibe Rezept-Patches nach FactoryGame\\Configs\\ContentLib\\RecipePatches...'
   });
-  const deploy = satisfactoryMod.deployToGame(installDir, true, categories);
+  const deploy = satisfactoryMod.deployToGame(installDir, true, categories, mode, targetPerMin, recipeOverrides);
 
   emit({
     percent: 100,
-    step: `Fertig! Alle Satisfactory-Mods & ${deploy.count || 0} Maschinen-Patches sind aktiv.`,
-    log: `[Fertig] ${deploy.deployed ? `${deploy.count} Patches aktiv in ${deploy.targetDir}` : deploy.reason}`
+    step: `Fertig! Alle Satisfactory-Mods & ${deploy.count || 0} Maschinen-Rezepte sind aktiv.`,
+    log: `[Fertig] ${deploy.deployed ? `${deploy.count} Patches aktiv (${targetPerMin} / Min) in ${deploy.targetDir}` : deploy.reason}`
   });
 
   return { ...res, ownModDeploy: deploy };
 });
 
-ipcMain.handle('satisfactory:toggleOwnMod', (_event, { enabled, categories, mode, targetPerMin }) => {
+ipcMain.handle('satisfactory:toggleOwnMod', (_event, payload = {}) => {
   const settings = loadSettings();
-  const detected = detector.detectAllGames(settings.customPaths || {});
+  const sfCfg = settings.satisfactory || {};
+  const detected = getDetectedGames();
   return satisfactoryMod.deployToGame(
     detected.satisfactory.install.installDir,
-    Boolean(enabled),
-    categories,
-    mode || 'rate',
-    Number(targetPerMin) || 10000
+    Boolean(payload.enabled),
+    payload.categories || sfCfg.categories,
+    payload.mode || sfCfg.mode || 'rate',
+    Number(payload.targetPerMin) || sfCfg.targetRatePerMin || 10000,
+    payload.recipeOverrides || sfCfg.recipeOverrides || {}
   );
 });
 

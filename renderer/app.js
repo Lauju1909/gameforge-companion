@@ -2,6 +2,27 @@ let detectedGames = {};
 let activeRimworldSave = null;
 let speechEnabled = localStorage.getItem('gf_speech') === 'true';
 let highContrastEnabled = localStorage.getItem('gf_high_contrast') === 'true';
+let appSettings = {
+  ui: { highContrast: false, speech: false },
+  satisfactory: {
+    targetRatePerMin: 10000,
+    mode: 'rate',
+    autoSend: true,
+    autoBackup: true,
+    categories: {
+      smelter: true,
+      constructor: true,
+      assembler: true,
+      manufacturer: true,
+      refinery: true,
+      spaceElevator: true
+    },
+    recipeOverrides: {}
+  }
+};
+let sfRecipeCatalog = { source: 'bundled', recipes: [] };
+const openRecipeCategories = new Set();
+let sfAutoSyncTimer = null;
 
 function announceForScreenReader(text, speakAloud = true) {
   const sr = document.getElementById('sr-announcer');
@@ -51,6 +72,7 @@ applyAccessibilityState();
 document.getElementById('btn-a11y-contrast').addEventListener('click', () => {
   highContrastEnabled = !highContrastEnabled;
   localStorage.setItem('gf_high_contrast', String(highContrastEnabled));
+  window.api.settings.save({ ui: { highContrast: highContrastEnabled } }).catch(() => {});
   applyAccessibilityState();
   showToast(
     highContrastEnabled ? 'Hoher Kontrast und grosse Schrift aktiviert.' : 'Standard-Ansicht wiederhergestellt.',
@@ -61,6 +83,7 @@ document.getElementById('btn-a11y-contrast').addEventListener('click', () => {
 document.getElementById('btn-a11y-speech').addEventListener('click', () => {
   speechEnabled = !speechEnabled;
   localStorage.setItem('gf_speech', String(speechEnabled));
+  window.api.settings.save({ ui: { speech: speechEnabled } }).catch(() => {});
   applyAccessibilityState();
   showToast(
     speechEnabled ? 'Sprachausgabe aktiviert. Elemente werden jetzt vorgelesen.' : 'Sprachausgabe deaktiviert.',
@@ -195,6 +218,9 @@ document.querySelectorAll('[data-launch]').forEach((btn) => {
       options = {
         ...readSatisfactoryForm(),
         categories: readSatisfactoryCategories(),
+        mode: appSettings.satisfactory.mode || 'rate',
+        targetPerMin: appSettings.satisfactory.targetRatePerMin || 10000,
+        recipeOverrides: appSettings.satisfactory.recipeOverrides || {},
         autoBackup: document.getElementById('sf-autoBackup').checked
       };
     }
@@ -243,10 +269,11 @@ document.getElementById('btn-create-shortcut').addEventListener('click', async (
 
 document.getElementById('btn-test-overlay').addEventListener('click', async () => {
   const items = [];
-  if (document.getElementById('sf-infiniteMachines')?.checked) items.push('Maschinen-Turbo (Alle 290+ Rezepte: 0,5 s & 1x Material)');
+  const rateStr = (appSettings.satisfactory.targetRatePerMin || 10000).toLocaleString('de-DE');
+  if (document.getElementById('sf-infiniteMachines')?.checked) items.push(`Maschinen-Turbo (${rateStr} pro Minute)`);
   if (document.getElementById('sf-freeHubUnlocks')?.checked) items.push('HUB, MAM & Shop ohne Material');
   if (document.getElementById('sf-freeBuilding')?.checked) items.push('Kostenlos bauen (0 Material)');
-  if (document.getElementById('sf-godMode')?.checked) items.push('God-Mode (Alt+F3)');
+  if (document.getElementById('sf-godMode')?.checked) items.push('Unverwundbar (Alt+F3)');
   if (document.getElementById('sf-noFallDamage')?.checked) items.push('Kein Fallschaden (Alt+4)');
   if (!items.length) items.push('GameForge Companion bereit (Hotkeys: Alt+F1 bis Alt+F6)');
   await window.api.overlay.test({ gameName: 'Satisfactory', items });
@@ -299,16 +326,312 @@ function readSatisfactoryForm() {
   };
 }
 
+const SF_CATEGORY_META = [
+  { key: 'smelter', title: 'Schmelzofen & Giesserei', desc: 'Eisen-, Kupfer-, Caterium-, Stahl- & Alubarren' },
+  { key: 'constructor', title: 'Konstruktor (Basis-Teile)', desc: 'Platten, Stangen, Schrauben, Beton, Draht, Kabel, Rohre, Quarz' },
+  { key: 'assembler', title: 'Manufaktor (Baugruppen)', desc: 'Verstaerkte Platten, Rotor, Rahmen, Stator, Motor, Platinen' },
+  { key: 'manufacturer', title: 'Fabrikator & High-Tech', desc: 'Schwere Rahmen, Computer, Supercomputer, Teilchenbeschleuniger' },
+  { key: 'refinery', title: 'Raffinerie, Mixer & Verpacker', desc: 'Kunststoff, Gummi, Treibstoff, Fluessigkeiten & Alu-Verarbeitung' },
+  { key: 'spaceElevator', title: 'Weltraumlift (Projekt-Teile)', desc: 'Intelligente Beschichtung, Vielseitige Rahmen, Autom. Verkabelung' }
+];
+
 function readSatisfactoryCategories() {
-  const cats = {};
-  document.querySelectorAll('.sf-cat-toggle').forEach((el) => {
-    cats[el.dataset.cat] = el.checked;
+  return { ...(appSettings.satisfactory?.categories || {}) };
+}
+
+function formatRate(val) {
+  return `${Math.round(Number(val) || 0).toLocaleString('de-DE')} / Min`;
+}
+
+function updateSaveBadge(text) {
+  const badge = document.getElementById('sf-settings-save-badge');
+  if (badge) badge.textContent = text;
+}
+
+function applySatisfactorySettingsToUI() {
+  const sf = appSettings.satisfactory;
+  const rate = Math.max(10, Math.min(60000, Number(sf.targetRatePerMin) || 10000));
+
+  const rateInput = document.getElementById('sf-target-rate');
+  if (rateInput && Number(rateInput.value) !== rate) rateInput.value = rate;
+
+  const modeSel = document.getElementById('sf-ownmod-mode');
+  if (modeSel) modeSel.value = sf.mode || 'rate';
+
+  const autoSendEl = document.getElementById('sf-autoSend');
+  if (autoSendEl) autoSendEl.checked = sf.autoSend !== false;
+
+  const autoBackupEl = document.getElementById('sf-autoBackup');
+  if (autoBackupEl) autoBackupEl.checked = sf.autoBackup !== false;
+
+  const hotkeyRateLbl = document.getElementById('sf-hotkey-rate-label');
+  if (hotkeyRateLbl) hotkeyRateLbl.textContent = formatRate(rate);
+
+  document.querySelectorAll('.sf-rate-preset').forEach((btn) => {
+    const isMatch = Number(btn.dataset.rate) === rate;
+    btn.classList.toggle('btn-primary', isMatch);
+    btn.classList.toggle('btn-secondary', !isMatch);
   });
-  return cats;
+}
+
+function persistSatisfactorySettings(syncToGameIfActive = true) {
+  updateSaveBadge('Speichere...');
+  applySatisfactorySettingsToUI();
+
+  window.api.settings
+    .save({ satisfactory: appSettings.satisfactory })
+    .then(() => {
+      const turboOn = Boolean(document.getElementById('sf-infiniteMachines')?.checked);
+      if (!syncToGameIfActive || !turboOn) {
+        updateSaveBadge('Einstellungen gespeichert');
+        return;
+      }
+      clearTimeout(sfAutoSyncTimer);
+      updateSaveBadge('Gespeichert • Uebernehme ins Spiel...');
+      sfAutoSyncTimer = setTimeout(async () => {
+        try {
+          const sf = appSettings.satisfactory;
+          const res = await window.api.satisfactory.toggleOwnMod({
+            enabled: true,
+            categories: sf.categories,
+            mode: sf.mode,
+            targetPerMin: sf.targetRatePerMin,
+            recipeOverrides: sf.recipeOverrides
+          });
+          if (res?.deployed) {
+            const stateEl = document.getElementById('sf-ownmod-state');
+            if (stateEl) {
+              stateEl.textContent = `Aktiv (${res.count} Rezepte, ${formatRate(res.targetPerMin)})`;
+            }
+            updateSaveBadge(`Gespeichert & aktiv (${res.count} Rezepte)`);
+          } else {
+            updateSaveBadge('Einstellungen gespeichert');
+          }
+        } catch {
+          updateSaveBadge('Einstellungen gespeichert');
+        }
+      }, 450);
+    })
+    .catch(() => {
+      updateSaveBadge('Fehler beim Speichern');
+    });
+}
+
+function renderRecipeAccordion() {
+  const container = document.getElementById('sf-recipe-accordion');
+  const summaryEl = document.getElementById('sf-recipe-summary');
+  const resetAllBtn = document.getElementById('sf-reset-recipe-overrides');
+  if (!container) return;
+
+  const sf = appSettings.satisfactory;
+  const globalRate = Math.max(10, Math.min(60000, Number(sf.targetRatePerMin) || 10000));
+  const overrides = sf.recipeOverrides || {};
+  const cats = sf.categories || {};
+  const recipes = sfRecipeCatalog.recipes || [];
+
+  const search = (document.getElementById('sf-recipe-search')?.value || '').trim().toLowerCase();
+  const filter = document.getElementById('sf-recipe-filter')?.value || 'all';
+
+  let totalEnabled = 0;
+  let totalCustom = 0;
+  for (const r of recipes) {
+    const ov = overrides[r.id];
+    const isOn = ov && typeof ov.enabled === 'boolean' ? ov.enabled : cats[r.category] !== false;
+    if (isOn) totalEnabled += 1;
+    if (ov && (typeof ov.enabled === 'boolean' || Number(ov.ratePerMin) > 0)) totalCustom += 1;
+  }
+
+  if (summaryEl) {
+    summaryEl.innerHTML = `<strong>${totalEnabled} von ${recipes.length} Rezepten aktiv</strong> &bull; Standard-Tempo: <strong>${formatRate(globalRate)}</strong>${
+      totalCustom > 0 ? ` &bull; <strong>${totalCustom} einzeln angepasst</strong>` : ''
+    }`;
+  }
+  if (resetAllBtn) {
+    resetAllBtn.style.display = totalCustom > 0 ? 'inline-flex' : 'none';
+  }
+
+  if (!recipes.length) {
+    container.innerHTML = '<div class="empty-state">Noch keine Rezepte geladen. Bitte Satisfactory-Ordner pruefen.</div>';
+    return;
+  }
+
+  container.innerHTML = '';
+
+  for (const meta of SF_CATEGORY_META) {
+    const catRecipes = recipes.filter((r) => r.category === meta.key);
+    const catEnabledDefault = cats[meta.key] !== false;
+
+    // Filter recipes inside this category
+    const visibleRecipes = catRecipes.filter((r) => {
+      const ov = overrides[r.id];
+      const isOn = ov && typeof ov.enabled === 'boolean' ? ov.enabled : catEnabledDefault;
+      const isCustom = Boolean(ov && (typeof ov.enabled === 'boolean' || Number(ov.ratePerMin) > 0));
+
+      if (filter === 'custom' && !isCustom) return false;
+      if (filter === 'enabled' && !isOn) return false;
+      if (filter === 'disabled' && isOn) return false;
+
+      if (search) {
+        const hay = `${r.name} ${r.productsText || ''} ${r.machine} ${meta.title}`.toLowerCase();
+        if (!hay.includes(search)) return false;
+      }
+      return true;
+    });
+
+    if ((search || filter !== 'all') && visibleRecipes.length === 0) continue;
+
+    let catActiveCount = 0;
+    let catCustomCount = 0;
+    for (const r of catRecipes) {
+      const ov = overrides[r.id];
+      const isOn = ov && typeof ov.enabled === 'boolean' ? ov.enabled : catEnabledDefault;
+      if (isOn) catActiveCount += 1;
+      if (ov && (typeof ov.enabled === 'boolean' || Number(ov.ratePerMin) > 0)) catCustomCount += 1;
+    }
+
+    const isOpen = openRecipeCategories.has(meta.key) || Boolean(search) || filter !== 'all';
+
+    const itemEl = document.createElement('div');
+    itemEl.className = `cat-accordion-item${isOpen ? ' open' : ''}`;
+
+    const headerEl = document.createElement('div');
+    headerEl.className = 'cat-accordion-header';
+    headerEl.innerHTML = `
+      <div class="cat-accordion-left">
+        <span class="cat-chevron">&#9654;</span>
+        <div>
+          <div class="cat-title">${meta.title}</div>
+          <div class="cat-meta">${meta.desc} &bull; <strong>${catActiveCount}/${catRecipes.length} aktiv</strong> &bull; Standard: ${formatRate(globalRate)}${
+            catCustomCount > 0 ? ` &bull; ${catCustomCount} angepasst` : ''
+          }</div>
+        </div>
+      </div>
+      <div class="cat-accordion-right">
+        <span class="pill">${isOpen ? 'Zuklappen' : 'Aufklappen'} (${visibleRecipes.length})</span>
+        <input type="checkbox" class="toggle sf-cat-toggle" data-cat="${meta.key}" ${catEnabledDefault ? 'checked' : ''} aria-label="${meta.title} komplett umschalten" />
+      </div>
+    `;
+
+    const catToggle = headerEl.querySelector('.sf-cat-toggle');
+    catToggle.addEventListener('click', (e) => e.stopPropagation());
+    catToggle.addEventListener('change', (e) => {
+      appSettings.satisfactory.categories[meta.key] = e.target.checked;
+      // Clear individual enabled overrides inside this category so the master switch cleanly applies to all
+      for (const r of catRecipes) {
+        const ov = appSettings.satisfactory.recipeOverrides[r.id];
+        if (ov && typeof ov.enabled === 'boolean') {
+          delete ov.enabled;
+          if (!ov.ratePerMin) delete appSettings.satisfactory.recipeOverrides[r.id];
+        }
+      }
+      persistSatisfactorySettings(true);
+      renderRecipeAccordion();
+    });
+
+    headerEl.addEventListener('click', () => {
+      if (openRecipeCategories.has(meta.key)) {
+        openRecipeCategories.delete(meta.key);
+      } else {
+        openRecipeCategories.add(meta.key);
+      }
+      renderRecipeAccordion();
+    });
+
+    const bodyEl = document.createElement('div');
+    bodyEl.className = 'cat-accordion-body';
+
+    if (isOpen) {
+      for (const r of visibleRecipes) {
+        const ov = overrides[r.id] || {};
+        const isOn = typeof ov.enabled === 'boolean' ? ov.enabled : catEnabledDefault;
+        const customRate = Number(ov.ratePerMin) > 0 ? Number(ov.ratePerMin) : '';
+        const isCustom = typeof ov.enabled === 'boolean' || customRate !== '';
+        const effectiveRate = customRate || globalRate;
+
+        const rowEl = document.createElement('div');
+        rowEl.className = `recipe-item-row${isCustom ? ' is-custom' : ''}${!isOn ? ' is-disabled' : ''}`;
+        rowEl.innerHTML = `
+          <div class="recipe-item-info">
+            <div class="recipe-item-name">
+              <span>${r.name}</span>
+              ${r.isAlternate ? '<span class="recipe-alt-badge">Alternativ</span>' : ''}
+            </div>
+            <div class="recipe-item-sub">${r.machine} &bull; Normal: ${r.baseRatePerMin} ${r.unit} &bull; Eingestellt: <strong>${isOn ? formatRate(effectiveRate) : 'Normal (Aus)'}</strong></div>
+          </div>
+          <div class="recipe-item-controls">
+            <input type="number" class="recipe-rate-input" min="10" max="60000" step="50" value="${customRate}" placeholder="${globalRate}" aria-label="Tempo pro Minute fuer ${r.name}" title="Leer = Standard (${formatRate(globalRate)})" />
+            <span class="recipe-rate-unit">/ Min</span>
+            ${isCustom ? '<button type="button" class="btn btn-ghost recipe-reset-btn" title="Auf Standard zuruecksetzen">&#8634;</button>' : ''}
+            <input type="checkbox" class="toggle recipe-enable-toggle" ${isOn ? 'checked' : ''} aria-label="${r.name} ein- oder ausschalten" />
+          </div>
+        `;
+
+        const rateInp = rowEl.querySelector('.recipe-rate-input');
+        rateInp.addEventListener('change', () => {
+          const val = Number(rateInp.value);
+          if (!appSettings.satisfactory.recipeOverrides[r.id]) {
+            appSettings.satisfactory.recipeOverrides[r.id] = {};
+          }
+          if (val >= 10) {
+            appSettings.satisfactory.recipeOverrides[r.id].ratePerMin = Math.min(60000, Math.round(val));
+          } else {
+            delete appSettings.satisfactory.recipeOverrides[r.id].ratePerMin;
+            if (typeof appSettings.satisfactory.recipeOverrides[r.id].enabled !== 'boolean') {
+              delete appSettings.satisfactory.recipeOverrides[r.id];
+            }
+          }
+          persistSatisfactorySettings(true);
+          renderRecipeAccordion();
+        });
+
+        const toggleInp = rowEl.querySelector('.recipe-enable-toggle');
+        toggleInp.addEventListener('change', () => {
+          if (!appSettings.satisfactory.recipeOverrides[r.id]) {
+            appSettings.satisfactory.recipeOverrides[r.id] = {};
+          }
+          if (toggleInp.checked === catEnabledDefault) {
+            delete appSettings.satisfactory.recipeOverrides[r.id].enabled;
+            if (!appSettings.satisfactory.recipeOverrides[r.id].ratePerMin) {
+              delete appSettings.satisfactory.recipeOverrides[r.id];
+            }
+          } else {
+            appSettings.satisfactory.recipeOverrides[r.id].enabled = toggleInp.checked;
+          }
+          persistSatisfactorySettings(true);
+          renderRecipeAccordion();
+        });
+
+        const resetBtn = rowEl.querySelector('.recipe-reset-btn');
+        if (resetBtn) {
+          resetBtn.addEventListener('click', () => {
+            delete appSettings.satisfactory.recipeOverrides[r.id];
+            persistSatisfactorySettings(true);
+            renderRecipeAccordion();
+          });
+        }
+
+        bodyEl.appendChild(rowEl);
+      }
+    }
+
+    itemEl.appendChild(headerEl);
+    itemEl.appendChild(bodyEl);
+    container.appendChild(itemEl);
+  }
+
+  if (!container.children.length) {
+    container.innerHTML = '<div class="empty-state">Kein Rezept passt zu deiner Suche oder deinem Filter.</div>';
+  }
 }
 
 async function loadSatisfactory() {
-  const data = await window.api.satisfactory.overview();
+  const [data, catalog] = await Promise.all([
+    window.api.satisfactory.overview(),
+    window.api.satisfactory.recipes().catch(() => ({ source: 'bundled', recipes: [] }))
+  ]);
+  sfRecipeCatalog = catalog || { source: 'bundled', recipes: [] };
+  applySatisfactorySettingsToUI();
+  renderRecipeAccordion();
 
   document.getElementById('sf-save-count').textContent = data.saves.length;
   document.getElementById('sf-bp-count').textContent = data.blueprints.length;
@@ -339,7 +662,7 @@ async function loadSatisfactory() {
 
   const own = data.ownMod || {};
   document.getElementById('sf-ownmod-state').textContent = own.installed
-    ? `Aktiv (${own.activeCount} Rezepte, v${own.installedVersion || own.version})`
+    ? `Aktiv (${own.activeCount} Rezepte, ${formatRate(appSettings.satisfactory.targetRatePerMin)})`
     : 'Aus (Normal)';
 
   // Dynamically adapt main setup button when mods are already installed
@@ -494,15 +817,19 @@ document.querySelectorAll('#sftab-trainer .toggle').forEach((inp) => {
 
       // Toggle own ContentLib machine mod directly on/off when Alt+F5 / sf-infiniteMachines changes
       if (inp.id === 'sf-infiniteMachines') {
+        const sf = appSettings.satisfactory;
         const res = await window.api.satisfactory.toggleOwnMod({
           enabled: inp.checked,
-          categories: readSatisfactoryCategories()
+          categories: sf.categories,
+          mode: sf.mode,
+          targetPerMin: sf.targetRatePerMin,
+          recipeOverrides: sf.recipeOverrides
         });
         await loadSatisfactory();
         showToast(
           inp.checked
-            ? `Eigene Maschinen-Mod AN (${res.count || 0} Rezepte aktiv)!`
-            : 'Eigene Maschinen-Mod AUS (alle Maschinen wieder normal Vanilla)!',
+            ? `Maschinen-Turbo AN (${res.count || 0} Rezepte auf ${formatRate(sf.targetRatePerMin)})!`
+            : 'Maschinen-Turbo AUS (alle Maschinen wieder normal)!',
           'success'
         );
         return;
@@ -530,9 +857,13 @@ document.getElementById('sf-setup-all-mods').addEventListener('click', async (e)
     await window.api.satisfactory.saveProfile(readSatisfactoryForm());
     await window.api.satisfactory.enableConsole();
     const selectedProfile = document.getElementById('sf-profile-select')?.value || 'Default';
+    const sf = appSettings.satisfactory;
     const res = await window.api.satisfactory.installModPack({
       modRefs: ['ContentLib', 'UtilityMod', 'EasyCheat'],
-      categories: readSatisfactoryCategories(),
+      categories: sf.categories,
+      mode: sf.mode,
+      targetPerMin: sf.targetRatePerMin,
+      recipeOverrides: sf.recipeOverrides,
       profileName: selectedProfile
     });
     await loadSatisfactory();
@@ -599,34 +930,74 @@ document.getElementById('sf-freeBuilding').addEventListener('change', async (e) 
 document.querySelectorAll('.sf-rate-preset').forEach((btn) => {
   btn.addEventListener('click', () => {
     const rate = Number(btn.dataset.rate) || 10000;
-    const input = document.getElementById('sf-target-rate');
-    if (input) input.value = rate;
-    document.querySelectorAll('.sf-rate-preset').forEach((b) => {
-      b.classList.remove('btn-primary');
-      b.classList.add('btn-secondary');
-    });
-    btn.classList.remove('btn-secondary');
-    btn.classList.add('btn-primary');
+    appSettings.satisfactory.targetRatePerMin = rate;
+    persistSatisfactorySettings(true);
+    renderRecipeAccordion();
   });
+});
+
+document.getElementById('sf-target-rate').addEventListener('change', (e) => {
+  const rate = Math.max(10, Math.min(60000, Math.round(Number(e.target.value) || 10000)));
+  appSettings.satisfactory.targetRatePerMin = rate;
+  persistSatisfactorySettings(true);
+  renderRecipeAccordion();
+});
+
+document.getElementById('sf-ownmod-mode').addEventListener('change', (e) => {
+  appSettings.satisfactory.mode = e.target.value || 'rate';
+  persistSatisfactorySettings(true);
+});
+
+document.getElementById('sf-autoSend').addEventListener('change', (e) => {
+  appSettings.satisfactory.autoSend = e.target.checked;
+  persistSatisfactorySettings(false);
+});
+
+document.getElementById('sf-autoBackup').addEventListener('change', (e) => {
+  appSettings.satisfactory.autoBackup = e.target.checked;
+  persistSatisfactorySettings(false);
+});
+
+document.getElementById('sf-recipe-search').addEventListener('input', () => {
+  renderRecipeAccordion();
+});
+
+document.getElementById('sf-recipe-filter').addEventListener('change', () => {
+  renderRecipeAccordion();
+});
+
+document.getElementById('sf-reset-recipe-overrides').addEventListener('click', () => {
+  appSettings.satisfactory.recipeOverrides = {};
+  persistSatisfactorySettings(true);
+  renderRecipeAccordion();
+  showToast('Alle Einzel-Rezepte wurden wieder auf den Standard zurueckgesetzt.', 'success');
 });
 
 document.getElementById('sf-apply-ownmod').addEventListener('click', async () => {
   try {
-    const mode = document.getElementById('sf-ownmod-mode')?.value || 'rate';
-    const targetPerMin = Number(document.getElementById('sf-target-rate')?.value) || 10000;
+    const sf = appSettings.satisfactory;
+    const rateInput = document.getElementById('sf-target-rate');
+    if (rateInput) {
+      sf.targetRatePerMin = Math.max(10, Math.min(60000, Math.round(Number(rateInput.value) || 10000)));
+    }
+    sf.mode = document.getElementById('sf-ownmod-mode')?.value || 'rate';
+    await window.api.settings.save({ satisfactory: sf });
+
     const res = await window.api.satisfactory.toggleOwnMod({
       enabled: true,
-      categories: readSatisfactoryCategories(),
-      mode,
-      targetPerMin
+      categories: sf.categories,
+      mode: sf.mode,
+      targetPerMin: sf.targetRatePerMin,
+      recipeOverrides: sf.recipeOverrides
     });
     await loadSatisfactory();
+    updateSaveBadge(`Gespeichert & aktiv (${res.count} Rezepte)`);
     showToast(
-      `Maschinen-Turbo angewendet (${res.count} Rezepte auf ${targetPerMin.toLocaleString('de-DE')} Items/Min)!`,
+      `Maschinen-Turbo uebernommen (${res.count} Rezepte auf ${formatRate(sf.targetRatePerMin)})!`,
       'success'
     );
   } catch (err) {
-    showToast(err.message || 'Kategorien konnten nicht angewendet werden.', 'error');
+    showToast(err.message || 'Einstellungen konnten nicht uebernommen werden.', 'error');
   }
 });
 
@@ -634,24 +1005,9 @@ document.getElementById('sf-disable-ownmod').addEventListener('click', async () 
   try {
     await window.api.satisfactory.toggleOwnMod({ enabled: false });
     await loadSatisfactory();
-    showToast('Eigene Maschinen-Mod komplett ausgeschaltet (Vanilla-Rezepte aktiv)!', 'success');
+    showToast('Maschinen-Turbo komplett ausgeschaltet (Normale Spiel-Rezepte aktiv)!', 'success');
   } catch (err) {
-    showToast(err.message || 'Konnte eigene Mod nicht deaktivieren.', 'error');
-  }
-});
-
-document.getElementById('sf-update-ownmod').addEventListener('click', async (e) => {
-  const btn = e.currentTarget;
-  btn.disabled = true;
-  startSfProgress('Pruefe Update fuer eigene Maschinen-Mod...', '[Mod-Update] Verbinde...');
-  try {
-    const res = await window.api.satisfactory.updateOwnMod(readSatisfactoryCategories());
-    await loadSatisfactory();
-    showToast(`Eigene Maschinen-Mod aktualisiert (${res.count} Rezepte, Quelle: ${res.source})!`, 'success');
-  } catch (err) {
-    showToast(err.message || 'Mod-Update fehlgeschlagen.', 'error');
-  } finally {
-    btn.disabled = false;
+    showToast(err.message || 'Konnte Maschinen-Turbo nicht deaktivieren.', 'error');
   }
 });
 
@@ -1130,6 +1486,8 @@ async function loadUpdaterInfo() {
   try {
     const info = await window.api.updater.info();
     versionPill.textContent = `v${info.version}`;
+    const brandTag = document.getElementById('brand-version-tag');
+    if (brandTag) brandTag.textContent = `COMPANION v${info.version}`;
     updaterStatus.textContent = `Direkt-Updater bereit (v${info.version})`;
     const hasShortcut = await window.api.updater.hasShortcut();
     if (hasShortcut) {
@@ -1233,6 +1591,22 @@ document.getElementById('bug-btn-cancel').addEventListener('click', closeBugModa
 
 // ==================== INIT ====================
 async function refreshAll() {
+  try {
+    const saved = await window.api.settings.load();
+    if (saved) {
+      appSettings = saved;
+      if (typeof saved.ui?.highContrast === 'boolean') {
+        highContrastEnabled = saved.ui.highContrast;
+      }
+      if (typeof saved.ui?.speech === 'boolean') {
+        speechEnabled = saved.ui.speech;
+      }
+      applyAccessibilityState();
+      applySatisfactorySettingsToUI();
+    }
+  } catch {
+    // ignore fallback
+  }
   await refreshDetection();
   await Promise.all([loadSatisfactory(), loadUpdaterInfo()]);
   // Automatic startup update check slightly deferred so UI is immediately interactive

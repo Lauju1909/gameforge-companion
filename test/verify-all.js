@@ -59,6 +59,23 @@ async function run() {
 
   // Test re-enabling WITH ALREADY-REGISTERED ficsit/SMM installation
   await ficsit.installModPack(userData, ['ContentLib', 'UtilityMod', 'EasyCheat'], sfInstallDir, () => {});
+  // Test Recipe Catalog (deduplication, all 6 categories, per-recipe overrides)
+  const catalog = sfMod.getRecipeCatalog(sfInstallDir);
+  assert.strictEqual(catalog.source, 'game-docs-all');
+  assert.ok(catalog.recipes.length >= 250, `Expected 250+ catalog recipes, got ${catalog.recipes.length}`);
+  const uniqueIds = new Set(catalog.recipes.map((r) => r.id));
+  assert.strictEqual(uniqueIds.size, catalog.recipes.length, 'Recipe catalog must have zero duplicate IDs');
+  const sampleOff = catalog.recipes[0];
+  const sampleCustom = catalog.recipes[1];
+  const ovRes = sfMod.deployToGame(sfInstallDir, true, sfMod.DEFAULT_CATEGORIES, 'rate', 10000, {
+    [sampleOff.id]: { enabled: false },
+    [sampleCustom.id]: { ratePerMin: 250 }
+  });
+  assert.strictEqual(ovRes.count, catalog.recipes.length - 1, 'Disabled single recipe should be excluded');
+  assert.ok(ovRes.customOverrideCount >= 1, 'Custom recipe override should be counted');
+  console.log(`PASS: Recipe catalog (${catalog.recipes.length} unique recipes) & per-recipe overrides verified.`);
+
+  // Restore full default deploy
   const fullDeploy = sfMod.deployToGame(sfInstallDir, true);
   assert.ok(fullDeploy.count >= 250, `Expected 250+ all-recipe patches from en-US.json, got ${fullDeploy.count}`);
   const modsDir = path.join(sfInstallDir, 'FactoryGame', 'Mods');

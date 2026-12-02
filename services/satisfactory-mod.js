@@ -2,9 +2,10 @@ const fs = require('fs');
 const path = require('path');
 const https = require('https');
 
-const MOD_VERSION = '2.9.0';
+const MOD_VERSION = '3.1.0';
 const MOD_FEATURES = [
-  'Alle 290+ Satisfactory-Maschinen-Rezepte schneller (0,5 s) & nur 1x Material',
+  'Alle 290+ Satisfactory-Maschinen-Rezepte frei einstellbar in Stueck pro Minute (100 bis 60.000 / Min)',
+  'Jedes einzelne Rezept per Suche findbar & einzeln ein-/ausschaltbar oder mit eigenem Tempo',
   'HUB, MAM & AWESOME-Shop ohne Material freischalten (341 Freischaltungen)',
   'Kostenlos bauen mit der Bau-Pistole (549 Bau-Rezepte auf 0 Material)',
   '100% rueckstandsfrei einzeln ein- & ausschaltbar'
@@ -157,13 +158,16 @@ function readInstalledMeta(targetDir) {
   }
 }
 
-function writeInstalledMeta(targetDir, version = MOD_VERSION, patchCount = 0) {
+function writeInstalledMeta(targetDir, version = MOD_VERSION, patchCount = 0, extra = {}) {
   if (!targetDir) return;
   fs.mkdirSync(targetDir, { recursive: true });
   const meta = {
     installedVersion: version,
     installedAt: new Date().toISOString(),
     patchCount,
+    targetPerMin: extra.targetPerMin || 10000,
+    mode: extra.mode || 'rate',
+    customOverrideCount: extra.customOverrideCount || 0,
     features: MOD_FEATURES
   };
   fs.writeFileSync(path.join(targetDir, META_FILENAME), JSON.stringify(meta, null, 2), 'utf8');
@@ -370,7 +374,31 @@ function parseItemAmounts(str) {
   return items;
 }
 
-function classifyMachineCategory(producedIn) {
+const MACHINE_LABELS = [
+  [/Build_SmelterMk1/, 'Schmelzofen'],
+  [/Build_FoundryMk1/, 'Giesserei'],
+  [/Build_ConstructorMk1/, 'Konstruktor'],
+  [/Build_AssemblerMk1/, 'Manufaktor'],
+  [/Build_ManufacturerMk1/, 'Fabrikator'],
+  [/Build_OilRefinery/, 'Raffinerie'],
+  [/Build_Blender/, 'Mixer'],
+  [/Build_Packager/, 'Verpacker'],
+  [/Build_HadronCollider/, 'Teilchenbeschleuniger'],
+  [/Build_Converter/, 'Konverter'],
+  [/Build_QuantumEncoder/, 'Quanten-Encoder']
+];
+
+function getMachineLabel(producedIn) {
+  const s = String(producedIn || '');
+  for (const [rx, label] of MACHINE_LABELS) {
+    if (rx.test(s)) return label;
+  }
+  return 'Maschine';
+}
+
+function classifyMachineCategory(producedIn, products = [], className = '') {
+  const prodStr = products.map((p) => p.Item).join(' ') + ' ' + String(className || '');
+  if (/SpaceElevatorPart|ProjectAssembly/i.test(prodStr)) return 'spaceElevator';
   const s = String(producedIn || '');
   if (/Build_(SmelterMk1|FoundryMk1)/.test(s)) return 'smelter';
   if (/Build_ConstructorMk1/.test(s)) return 'constructor';
@@ -380,8 +408,14 @@ function classifyMachineCategory(producedIn) {
   return 'spaceElevator';
 }
 
-function loadAllRecipesFromGameDocs(installDir) {
+let cachedDocsInstallDir = null;
+let cachedDocsRecipes = null;
+
+function loadAllRecipesFromGameDocs(installDir, forceRefresh = false) {
   if (!installDir) return null;
+  if (!forceRefresh && cachedDocsRecipes && cachedDocsInstallDir === installDir) {
+    return cachedDocsRecipes;
+  }
   const docsPath = path.join(installDir, 'CommunityResources', 'Docs', 'en-US.json');
   if (!fs.existsSync(docsPath)) return null;
 
@@ -391,9 +425,22 @@ function loadAllRecipesFromGameDocs(installDir) {
     const isUtf16 = buf.length >= 2 && buf[0] === 0xff && buf[1] === 0xfe;
     const raw = buf.toString(isUtf16 ? 'utf16le' : 'utf8').replace(/^\uFEFF/, '');
     const docs = JSON.parse(raw);
+
+    // Build item display-name lookup map for readable labels
+    const itemNames = new Map();
+    for (const g of docs) {
+      if (!Array.isArray(g.Classes)) continue;
+      for (const c of g.Classes) {
+        if (c.ClassName && c.mDisplayName) {
+          itemNames.set(c.ClassName, c.mDisplayName);
+        }
+      }
+    }
+
     const recipeGroup = docs.find((g) => g.NativeClass && g.NativeClass.includes('FGRecipe'));
     if (!recipeGroup || !Array.isArray(recipeGroup.Classes)) return null;
 
+    const seen = new Set();
     const list = [];
     for (const c of recipeGroup.Classes) {
       if (!c.FullName || !c.FullName.includes('/Game/')) continue;
@@ -403,21 +450,86 @@ function loadAllRecipesFromGameDocs(installDir) {
       const products = parseItemAmounts(c.mProduct);
       if (!ingredients.length || !products.length) continue;
 
-      const target = '/' + c.FullName.replace(/^BlueprintGeneratedClass\s+/, '').trim();
       const safeName = String(c.ClassName || 'Recipe').replace(/[^a-zA-Z0-9_-]/g, '');
+      if (seen.has(safeName)) continue; // Deduplicate recipes cleanly
+      seen.add(safeName);
+
+      const target = '/' + c.FullName.replace(/^BlueprintGeneratedClass\s+/, '').trim();
+      const duration = Math.max(0.1, parseFloat(c.mManufactoringDuration) || 1);
+      const mainProd = products[0];
+      const isFluid = mainProd.Amount >= 1000;
+      const prodUnits = isFluid ? mainProd.Amount / 1000 : mainProd.Amount;
+      const baseRatePerMin = Math.round(((prodUnits * 60) / duration) * 10) / 10;
+      const displayName = String(c.mDisplayName || safeName).trim();
+      const isAlternate = /^Alternate:/i.test(displayName) || /Alternate/i.test(safeName);
+      const prodNames = products
+        .map((p) => itemNames.get(p.Item) || p.Item.replace(/^Desc_/, '').replace(/_C$/, ''))
+        .join(', ');
 
       list.push({
-        category: classifyMachineCategory(c.mProducedIn),
+        id: safeName,
+        name: displayName,
+        isAlternate,
+        category: classifyMachineCategory(c.mProducedIn, products, safeName),
+        machine: getMachineLabel(c.mProducedIn),
+        baseRatePerMin,
+        unit: isFluid ? 'm\u00b3/Min' : 'Stueck/Min',
+        productsText: prodNames,
         file: `GameForge_Patch_All_${safeName}.json`,
         target,
         ingredients,
         products
       });
     }
-    return list.length > 0 ? list : null;
+
+    list.sort((a, b) => {
+      if (a.isAlternate !== b.isAlternate) return a.isAlternate ? 1 : -1;
+      return a.name.localeCompare(b.name, 'de');
+    });
+
+    if (list.length > 0) {
+      cachedDocsInstallDir = installDir;
+      cachedDocsRecipes = list;
+      return list;
+    }
+    return null;
   } catch {
     return null;
   }
+}
+
+function getRecipeCatalog(installDir) {
+  const all = loadAllRecipesFromGameDocs(installDir);
+  if (all) {
+    return {
+      source: 'game-docs-all',
+      categories: RECIPE_CATEGORIES,
+      recipes: all.map((r) => ({
+        id: r.id,
+        name: r.name,
+        isAlternate: r.isAlternate,
+        category: r.category,
+        machine: r.machine,
+        baseRatePerMin: r.baseRatePerMin,
+        unit: r.unit,
+        productsText: r.productsText
+      }))
+    };
+  }
+  return {
+    source: 'bundled',
+    categories: RECIPE_CATEGORIES,
+    recipes: MACHINE_RECIPES.map((r) => ({
+      id: r.file.replace(/^GameForge_Patch_/, '').replace(/\.json$/, ''),
+      name: r.product.replace(/^Desc_/, ''),
+      isAlternate: false,
+      category: r.category,
+      machine: RECIPE_CATEGORIES[r.category] || 'Maschine',
+      baseRatePerMin: 30,
+      unit: 'Stueck/Min',
+      productsText: r.product.replace(/^Desc_/, '')
+    }))
+  };
 }
 
 function computeCycleForRate(targetPerMin) {
@@ -457,7 +569,14 @@ function buildDynamicRecipePatch(recipe, mode = 'rate', targetPerMin = 10000) {
   return `${recipe.target}\n${JSON.stringify(json, null, 2)}\n`;
 }
 
-function deployToGame(installDir, enabled = true, categories = DEFAULT_CATEGORIES, mode = 'rate', targetPerMin = 10000) {
+function deployToGame(
+  installDir,
+  enabled = true,
+  categories = DEFAULT_CATEGORIES,
+  mode = 'rate',
+  targetPerMin = 10000,
+  recipeOverrides = {}
+) {
   const targetDir = getTargetPatchDir(installDir);
   if (!targetDir) {
     return { deployed: false, reason: 'Satisfactory-Installationsordner noch nicht erkannt.' };
@@ -471,26 +590,42 @@ function deployToGame(installDir, enabled = true, categories = DEFAULT_CATEGORIE
   }
 
   const activeCats = { ...DEFAULT_CATEGORIES, ...(categories || {}) };
+  const overrides = recipeOverrides && typeof recipeOverrides === 'object' ? recipeOverrides : {};
+  const globalRate = Math.max(10, Math.min(60000, Number(targetPerMin) || 10000));
 
   // Prefer reading ALL 290+ real machine recipes directly from Satisfactory's own Docs\en-US.json!
   const allGameRecipes = loadAllRecipesFromGameDocs(installDir);
   if (allGameRecipes) {
     let written = 0;
+    let customCount = 0;
     for (const r of allGameRecipes) {
-      if (activeCats[r.category] !== false) {
-        fs.writeFileSync(path.join(targetDir, r.file), buildDynamicRecipePatch(r, mode, targetPerMin), 'utf8');
-        written += 1;
-      }
+      const ov = overrides[r.id];
+      const isEnabled = ov && typeof ov.enabled === 'boolean' ? ov.enabled : activeCats[r.category] !== false;
+      if (!isEnabled) continue;
+
+      const hasCustomRate = ov && Number(ov.ratePerMin) > 0;
+      const effectiveRate = hasCustomRate
+        ? Math.max(10, Math.min(60000, Number(ov.ratePerMin)))
+        : globalRate;
+      if (hasCustomRate || (ov && typeof ov.enabled === 'boolean')) customCount += 1;
+
+      fs.writeFileSync(path.join(targetDir, r.file), buildDynamicRecipePatch(r, mode, effectiveRate), 'utf8');
+      written += 1;
     }
-    writeInstalledMeta(targetDir, MOD_VERSION, written);
+    writeInstalledMeta(targetDir, MOD_VERSION, written, {
+      targetPerMin: globalRate,
+      mode,
+      customOverrideCount: customCount
+    });
     return {
       deployed: written > 0,
       count: written,
       totalCount: allGameRecipes.length,
+      customOverrideCount: customCount,
       source: 'game-docs-all',
       version: MOD_VERSION,
       mode,
-      targetPerMin: Number(targetPerMin) || 10000,
+      targetPerMin: globalRate,
       targetDir
     };
   }
@@ -504,7 +639,7 @@ function deployToGame(installDir, enabled = true, categories = DEFAULT_CATEGORIE
     }
   }
 
-  writeInstalledMeta(targetDir, MOD_VERSION, written);
+  writeInstalledMeta(targetDir, MOD_VERSION, written, { targetPerMin: globalRate, mode });
   return {
     deployed: written > 0,
     count: written,
@@ -512,6 +647,7 @@ function deployToGame(installDir, enabled = true, categories = DEFAULT_CATEGORIE
     source: 'bundled',
     version: MOD_VERSION,
     mode,
+    targetPerMin: globalRate,
     targetDir
   };
 }
@@ -639,6 +775,7 @@ module.exports = {
   MACHINE_RECIPES,
   generateRepoModFiles,
   getInstalledStatus,
+  getRecipeCatalog,
   deployToGame,
   deployFreeHubUnlocks,
   deployFreeBuilding,

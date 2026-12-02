@@ -38,8 +38,13 @@ contextBridge.exposeInMainWorld('api', {
     backup: (savePath) => ipcRenderer.invoke('rimworld:backup', savePath),
     setDevMode: (enabled) => ipcRenderer.invoke('rimworld:setDevMode', enabled)
   },
+  settings: {
+    load: () => ipcRenderer.invoke('settings:load'),
+    save: (partial) => ipcRenderer.invoke('settings:save', partial)
+  },
   satisfactory: {
     overview: () => ipcRenderer.invoke('satisfactory:overview'),
+    recipes: () => ipcRenderer.invoke('satisfactory:recipes'),
     saveProfile: (profile) => ipcRenderer.invoke('satisfactory:saveProfile', profile),
     enableConsole: () => ipcRenderer.invoke('satisfactory:enableConsole'),
     backup: (savePath) => ipcRenderer.invoke('satisfactory:backup', savePath),
