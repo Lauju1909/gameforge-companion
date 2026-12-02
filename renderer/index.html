@@ -173,11 +173,16 @@
         <div class="subtab-pane active" id="sftab-trainer">
           <div class="card">
             <div class="card-header">
-              <h2>Ein- &amp; Ausschaltbare Trainer-Optionen</h2>
-              <div style="display:flex;gap:8px;">
+              <h2>Cheats &amp; Tasten (Hotkeys)</h2>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;">
                 <button class="btn btn-secondary btn-sm" id="sf-enable-console">Konsole freischalten (F6)</button>
-                <button class="btn btn-primary btn-sm" id="sf-apply-profile">Profil &amp; Befehle kopieren</button>
+                <button class="btn btn-primary btn-sm" id="sf-apply-profile">Befehle kopieren</button>
               </div>
+            </div>
+
+            <div class="timing-legend">
+              <span class="badge-live">&#9679; Live im Spiel</span> Funktioniert sofort waehrend Satisfactory laeuft (per Schalter oder Taste) &nbsp;&bull;&nbsp;
+              <span class="badge-startup">&#9679; Beim Spielstart</span> Gilt ab dem naechsten Spielstart von Satisfactory
             </div>
 
             <div class="trainer-grid-2">
@@ -185,8 +190,8 @@
                 <div class="trainer-meta">
                   <span class="hotkey">Alt+F1</span>
                   <div>
-                    <div class="trainer-name">Live: Kostenlos bauen</div>
-                    <div class="trainer-desc">Schaltet im laufenden Spiel kostenloses Bauen um (!nocost)</div>
+                    <div class="trainer-name">Kostenlos bauen <span class="badge-live">Live im Spiel</span></div>
+                    <div class="trainer-desc">Schaltet im laufenden Spiel kostenloses Bauen an oder aus (!nocost)</div>
                   </div>
                 </div>
                 <input type="checkbox" class="toggle" id="sf-unlimitedItems" data-hotkey-slot="1" />
@@ -196,8 +201,8 @@
                 <div class="trainer-meta">
                   <span class="hotkey">Alt+F2</span>
                   <div>
-                    <div class="trainer-name">Live: Alle Items ins Inventar</div>
-                    <div class="trainer-desc">Gibt dir sofort je 500 Stueck ins Inventar (!giveall 500)</div>
+                    <div class="trainer-name">Alle Items ins Inventar <span class="badge-live">Live im Spiel</span></div>
+                    <div class="trainer-desc">Legt dir sofort je 500 Stueck von allen Teilen ins Inventar (!giveall 500)</div>
                   </div>
                 </div>
                 <input type="checkbox" class="toggle" id="sf-fillAllContainers" data-hotkey-slot="2" />
@@ -207,8 +212,8 @@
                 <div class="trainer-meta">
                   <span class="hotkey">Alt+F3</span>
                   <div>
-                    <div class="trainer-name">Unverwundbar (God-Mode)</div>
-                    <div class="trainer-desc">Du nimmst im Spiel keinen Schaden mehr (!god)</div>
+                    <div class="trainer-name">Unverwundbar (God-Mode) <span class="badge-live">Live im Spiel</span></div>
+                    <div class="trainer-desc">Du nimmst im laufenden Spiel keinen Schaden mehr (!god)</div>
                   </div>
                 </div>
                 <input type="checkbox" class="toggle" id="sf-godMode" data-hotkey-slot="3" />
@@ -218,8 +223,8 @@
                 <div class="trainer-meta">
                   <span class="hotkey">Alt+4</span>
                   <div>
-                    <div class="trainer-name">Kein Fallschaden</div>
-                    <div class="trainer-desc">Du verletzt dich nicht mehr beim Fallen (!nofalldamage)</div>
+                    <div class="trainer-name">Kein Fallschaden <span class="badge-live">Live im Spiel</span></div>
+                    <div class="trainer-desc">Du verletzt dich beim Fallen aus jeder Hoehe nicht mehr (!nofalldamage)</div>
                   </div>
                 </div>
                 <input type="checkbox" class="toggle" id="sf-noFallDamage" data-hotkey-slot="4" />
@@ -229,8 +234,8 @@
                 <div class="trainer-meta">
                   <span class="hotkey">Alt+F5</span>
                   <div>
-                    <div class="trainer-name">Maschinen-Turbo (<span id="sf-hotkey-rate-label">10.000 / Min</span>)</div>
-                    <div class="trainer-desc">Schaltet deinen schnellen Maschinen-Turbo aus Tab 2 an oder aus</div>
+                    <div class="trainer-name">Maschinen-Turbo (<span id="sf-hotkey-rate-label">10.000 / Min</span>) <span class="badge-startup">Beim Spielstart</span></div>
+                    <div class="trainer-desc">Aktiviert deine schnellen Rezepte aus Tab 2 (wirkt ab dem naechsten Spielstart)</div>
                   </div>
                 </div>
                 <input type="checkbox" class="toggle" id="sf-infiniteMachines" data-hotkey-slot="5" />
@@ -240,8 +245,8 @@
                 <div class="trainer-meta">
                   <span class="hotkey">Alt+F6</span>
                   <div>
-                    <div class="trainer-name">Fliegen &amp; Kein Strom noetig</div>
-                    <div class="trainer-desc">Frei durch die Welt fliegen ohne Strom (!fly / !nopower)</div>
+                    <div class="trainer-name">Fliegen &amp; Kein Strom noetig <span class="badge-live">Live im Spiel</span></div>
+                    <div class="trainer-desc">Frei durch die Welt fliegen und Maschinen ohne Strom betreiben (!fly / !nopower)</div>
                   </div>
                 </div>
                 <input type="checkbox" class="toggle" id="sf-flightMode" data-hotkey-slot="6" />
@@ -254,31 +259,32 @@
         <div class="subtab-pane" id="sftab-ownmod">
           <div class="card">
             <div class="card-header">
-              <h2>Maschinen-Turbo (Alle Rezepte in pro Minute)</h2>
+              <h2>Maschinen-Turbo (Alle 291 Rezepte in pro Minute)</h2>
               <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
                 <span class="pill" id="sf-settings-save-badge">Einstellungen gespeichert</span>
                 <button class="btn btn-primary btn-sm" id="sf-apply-ownmod">Jetzt ins Spiel uebernehmen</button>
+                <button class="btn btn-secondary btn-sm" id="sf-reset-all-defaults" title="Setzt Tempo (10.000 / Min), Kategorien und alle Einzel-Rezepte auf Standard zurueck">Alles auf Standard</button>
                 <button class="btn btn-danger btn-sm" id="sf-disable-ownmod">Turbo ausschalten (Normal)</button>
               </div>
             </div>
 
-            <p style="font-size:12.5px;color:var(--text-muted);line-height:1.5;">
-              Hier stellst du ein, <strong>wie viele Teile pro Minute</strong> deine Maschinen herstellen. Alle Aenderungen werden sofort gespeichert und automatisch angepasst. Klappe unten eine Kategorie auf, um <strong>jedes einzelne Rezept</strong> genau einzustellen. <em>(Hinweis: Rezept-Aenderungen gelten ab dem naechsten Spielstart.)</em>
-            </p>
+            <div class="timing-legend">
+              <span class="badge-startup">&#9679; Beim Spielstart</span> Alle Einstellungen in diesem Tab aendern Spiel-Dateien und werden <strong>beim naechsten Start von Satisfactory</strong> aktiv (und automatisch uebernommen, wenn du oben auf „Spiel mit Einstellungen starten“ klickst).
+            </div>
 
             <div class="trainer-grid-2" style="margin-bottom:6px;">
               <label class="trainer-row">
                 <div>
-                  <div class="trainer-name">HUB, MAM &amp; Shop kostenlos freischalten</div>
-                  <div class="trainer-desc">Alle Meilensteine und Forschungen brauchen kein Material mehr &ndash; du klickst einfach an, was du freischalten willst.</div>
+                  <div class="trainer-name">HUB, MAM &amp; Shop kostenlos freischalten <span class="badge-startup">Beim Spielstart</span></div>
+                  <div class="trainer-desc">Alle Meilensteine und Forschungen kosten 0 Material &ndash; du waehlst im Spiel selbst aus, was du freischaltest.</div>
                 </div>
                 <input type="checkbox" class="toggle" id="sf-freeHubUnlocks" />
               </label>
 
               <label class="trainer-row">
                 <div>
-                  <div class="trainer-name">Dauerhaft kostenlos bauen (ab Spielstart)</div>
-                  <div class="trainer-desc">Alle Gebaeude, Foerderbaender, Fundamente und Maschinen kosten 0 Material beim Bauen.</div>
+                  <div class="trainer-name">Dauerhaft kostenlos bauen <span class="badge-startup">Beim Spielstart</span></div>
+                  <div class="trainer-desc">Alle Gebaeude, Foerderbaender, Fundamente und Maschinen kosten ab Spielstart dauerhaft 0 Material.</div>
                 </div>
                 <input type="checkbox" class="toggle" id="sf-freeBuilding" />
               </label>
@@ -287,9 +293,9 @@
             <div class="divider"></div>
 
             <div class="form-group">
-              <label for="sf-target-rate">Standard-Tempo fuer alle Maschinen (Stueck pro Minute)</label>
+              <label for="sf-target-rate">Standard-Tempo fuer alle Maschinen (eigene Zahl von 10 bis 60.000 pro Minute frei eingebbar)</label>
               <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
-                <input type="number" id="sf-target-rate" class="select-input" min="10" max="60000" step="100" value="10000" style="width:130px;" aria-label="Standard-Tempo in Stueck pro Minute" />
+                <input type="number" id="sf-target-rate" class="select-input" min="10" max="60000" step="1" value="10000" style="width:130px;" placeholder="z. B. 250" aria-label="Eigene Geschwindigkeit in Stueck pro Minute eingeben" />
                 <span style="font-size:12.5px;color:var(--text-muted);font-weight:600;">pro Minute</span>
                 <button type="button" class="btn btn-secondary btn-sm sf-rate-preset" data-rate="100">100 / Min</button>
                 <button type="button" class="btn btn-secondary btn-sm sf-rate-preset" data-rate="500">500 / Min</button>
@@ -311,14 +317,22 @@
             <div class="divider"></div>
 
             <div class="recipe-toolbar">
-              <input type="search" id="sf-recipe-search" class="select-input recipe-search-input" placeholder="&#128269; Rezept, Teil oder Maschine suchen (z. B. Eisen, Screw, Platte, Raffinerie)..." aria-label="Rezepte durchsuchen" />
+              <input type="search" id="sf-recipe-search" class="select-input recipe-search-input" placeholder="&#128269; Rezept, Zutat oder Maschine suchen (z. B. Eisenplatte, Schraube, Raffinerie)..." aria-label="Rezepte durchsuchen" />
+              <button type="button" class="btn btn-ghost btn-sm" id="sf-clear-search" style="display:none;" title="Suche leeren">&#10005; Leeren</button>
               <select id="sf-recipe-filter" class="select-input select-sm" aria-label="Rezepte filtern">
                 <option value="all">Alle Rezepte</option>
                 <option value="custom">Nur einzeln geaenderte</option>
                 <option value="enabled">Nur eingeschaltete</option>
                 <option value="disabled">Nur ausgeschaltete</option>
               </select>
-              <button type="button" class="btn btn-ghost btn-sm" id="sf-reset-recipe-overrides" style="display:none;">Alle Einzel-Werte zuruecksetzen</button>
+            </div>
+
+            <div class="recipe-quick-actions">
+              <button type="button" class="btn btn-secondary btn-sm" id="sf-enable-all-cats">Alle aktivieren</button>
+              <button type="button" class="btn btn-secondary btn-sm" id="sf-disable-all-cats">Alle deaktivieren</button>
+              <button type="button" class="btn btn-ghost btn-sm" id="sf-expand-all-cats">Alle aufklappen</button>
+              <button type="button" class="btn btn-ghost btn-sm" id="sf-collapse-all-cats">Alle einklappen</button>
+              <button type="button" class="btn btn-ghost btn-sm" id="sf-reset-recipe-overrides" style="display:none;">Einzel-Werte zuruecksetzen</button>
             </div>
 
             <div class="recipe-summary-bar" id="sf-recipe-summary">Lade alle Rezepte aus deinem Satisfactory-Ordner...</div>

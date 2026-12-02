@@ -22,7 +22,18 @@ let appSettings = {
 };
 let sfRecipeCatalog = { source: 'bundled', recipes: [] };
 const openRecipeCategories = new Set();
+const collapsedDuringSearch = new Set();
 let sfAutoSyncTimer = null;
+let sfRateInputTimer = null;
+
+function normalizeSearchText(str) {
+  return String(str || '')
+    .toLowerCase()
+    .replace(/ä/g, 'ae')
+    .replace(/ö/g, 'oe')
+    .replace(/ü/g, 'ue')
+    .replace(/ß/g, 'ss');
+}
 
 function announceForScreenReader(text, speakAloud = true) {
   const sr = document.getElementById('sr-announcer');
@@ -216,13 +227,24 @@ document.querySelectorAll('[data-launch]').forEach((btn) => {
         activeSavePath: activeRimworldSave
       };
     } else if (gameId === 'satisfactory') {
+      // Flush any newly typed speed value before launching
+      const rateEl = document.getElementById('sf-target-rate');
+      if (rateEl && Number(rateEl.value) >= 10) {
+        appSettings.satisfactory.targetRatePerMin = Math.max(10, Math.min(60000, Math.round(Number(rateEl.value))));
+      }
+      const modeEl = document.getElementById('sf-ownmod-mode');
+      if (modeEl) appSettings.satisfactory.mode = modeEl.value || 'rate';
+
       options = {
         ...readSatisfactoryForm(),
         categories: readSatisfactoryCategories(),
         mode: appSettings.satisfactory.mode || 'rate',
         targetPerMin: appSettings.satisfactory.targetRatePerMin || 10000,
         recipeOverrides: appSettings.satisfactory.recipeOverrides || {},
-        autoBackup: document.getElementById('sf-autoBackup').checked
+        freeHubUnlocks: Boolean(document.getElementById('sf-freeHubUnlocks')?.checked),
+        freeBuilding: Boolean(document.getElementById('sf-freeBuilding')?.checked),
+        autoSend: Boolean(document.getElementById('sf-autoSend')?.checked),
+        autoBackup: Boolean(document.getElementById('sf-autoBackup')?.checked)
       };
     }
 
@@ -430,8 +452,12 @@ function renderRecipeAccordion() {
   const cats = sf.categories || {};
   const recipes = sfRecipeCatalog.recipes || [];
 
-  const search = (document.getElementById('sf-recipe-search')?.value || '').trim().toLowerCase();
+  const rawSearch = (document.getElementById('sf-recipe-search')?.value || '').trim();
+  const searchNorm = normalizeSearchText(rawSearch);
   const filter = document.getElementById('sf-recipe-filter')?.value || 'all';
+  const clearBtn = document.getElementById('sf-clear-search');
+  if (clearBtn) clearBtn.style.display = rawSearch ? 'inline-flex' : 'none';
+  const isFilteredView = Boolean(searchNorm) || filter !== 'all';
 
   let totalEnabled = 0;
   let totalCustom = 0;
@@ -472,14 +498,16 @@ function renderRecipeAccordion() {
       if (filter === 'enabled' && !isOn) return false;
       if (filter === 'disabled' && isOn) return false;
 
-      if (search) {
-        const hay = `${r.name} ${r.ingredientsText || ''} ${r.productsText || ''} ${r.machine} ${meta.title}`.toLowerCase();
-        if (!hay.includes(search)) return false;
+      if (searchNorm) {
+        const hay = normalizeSearchText(
+          `${r.name} ${r.ingredientsText || ''} ${r.productsText || ''} ${r.machine} ${meta.title}`
+        );
+        if (!hay.includes(searchNorm)) return false;
       }
       return true;
     });
 
-    if ((search || filter !== 'all') && visibleRecipes.length === 0) continue;
+    if (isFilteredView && visibleRecipes.length === 0) continue;
 
     let catActiveCount = 0;
     let catCustomCount = 0;
@@ -490,7 +518,9 @@ function renderRecipeAccordion() {
       if (ov && (typeof ov.enabled === 'boolean' || Number(ov.ratePerMin) > 0)) catCustomCount += 1;
     }
 
-    const isOpen = openRecipeCategories.has(meta.key) || Boolean(search) || filter !== 'all';
+    const isOpen = isFilteredView
+      ? !collapsedDuringSearch.has(meta.key)
+      : openRecipeCategories.has(meta.key);
 
     const itemEl = document.createElement('div');
     itemEl.className = `cat-accordion-item${isOpen ? ' open' : ''}`;
@@ -530,7 +560,13 @@ function renderRecipeAccordion() {
     });
 
     headerEl.addEventListener('click', () => {
-      if (openRecipeCategories.has(meta.key)) {
+      if (isFilteredView) {
+        if (collapsedDuringSearch.has(meta.key)) {
+          collapsedDuringSearch.delete(meta.key);
+        } else {
+          collapsedDuringSearch.add(meta.key);
+        }
+      } else if (openRecipeCategories.has(meta.key)) {
         openRecipeCategories.delete(meta.key);
       } else {
         openRecipeCategories.add(meta.key);
@@ -561,7 +597,7 @@ function renderRecipeAccordion() {
             <div class="recipe-item-sub">${r.machine} &bull; Normal: ${r.baseRatePerMin} ${r.unit} &bull; Eingestellt: <strong>${isOn ? formatRate(effectiveRate) : 'Normal (Aus)'}</strong></div>
           </div>
           <div class="recipe-item-controls">
-            <input type="number" class="recipe-rate-input" min="10" max="60000" step="50" value="${customRate}" placeholder="${globalRate}" aria-label="Tempo pro Minute fuer ${r.name}" title="Leer = Standard (${formatRate(globalRate)})" />
+            <input type="number" class="recipe-rate-input" min="10" max="60000" step="1" value="${customRate}" placeholder="${globalRate}" aria-label="Tempo pro Minute fuer ${r.name}" title="Eigene Zahl (10 bis 60.000) oder leer fuer Standard (${formatRate(globalRate)})" />
             <span class="recipe-rate-unit">/ Min</span>
             ${isCustom ? '<button type="button" class="btn btn-ghost recipe-reset-btn" title="Auf Standard zuruecksetzen">&#8634;</button>' : ''}
             <input type="checkbox" class="toggle recipe-enable-toggle" ${isOn ? 'checked' : ''} aria-label="${r.name} ein- oder ausschalten" />
@@ -938,8 +974,22 @@ document.querySelectorAll('.sf-rate-preset').forEach((btn) => {
   });
 });
 
-document.getElementById('sf-target-rate').addEventListener('change', (e) => {
+const sfTargetRateInput = document.getElementById('sf-target-rate');
+sfTargetRateInput.addEventListener('input', (e) => {
+  const val = Number(e.target.value);
+  if (val >= 10 && val <= 60000) {
+    clearTimeout(sfRateInputTimer);
+    sfRateInputTimer = setTimeout(() => {
+      appSettings.satisfactory.targetRatePerMin = Math.round(val);
+      persistSatisfactorySettings(true);
+      renderRecipeAccordion();
+    }, 350);
+  }
+});
+sfTargetRateInput.addEventListener('change', (e) => {
+  clearTimeout(sfRateInputTimer);
   const rate = Math.max(10, Math.min(60000, Math.round(Number(e.target.value) || 10000)));
+  e.target.value = rate;
   appSettings.satisfactory.targetRatePerMin = rate;
   persistSatisfactorySettings(true);
   renderRecipeAccordion();
@@ -961,11 +1011,76 @@ document.getElementById('sf-autoBackup').addEventListener('change', (e) => {
 });
 
 document.getElementById('sf-recipe-search').addEventListener('input', () => {
+  collapsedDuringSearch.clear();
+  renderRecipeAccordion();
+});
+
+document.getElementById('sf-clear-search').addEventListener('click', () => {
+  const inp = document.getElementById('sf-recipe-search');
+  if (inp) {
+    inp.value = '';
+    inp.focus();
+  }
+  collapsedDuringSearch.clear();
   renderRecipeAccordion();
 });
 
 document.getElementById('sf-recipe-filter').addEventListener('change', () => {
+  collapsedDuringSearch.clear();
   renderRecipeAccordion();
+});
+
+document.getElementById('sf-enable-all-cats').addEventListener('click', () => {
+  for (const m of SF_CATEGORY_META) appSettings.satisfactory.categories[m.key] = true;
+  for (const [id, ov] of Object.entries(appSettings.satisfactory.recipeOverrides || {})) {
+    if (ov && typeof ov.enabled === 'boolean') {
+      delete ov.enabled;
+      if (!ov.ratePerMin) delete appSettings.satisfactory.recipeOverrides[id];
+    }
+  }
+  persistSatisfactorySettings(true);
+  renderRecipeAccordion();
+  showToast('Alle 291 Rezepte wurden aktiviert!', 'success');
+});
+
+document.getElementById('sf-disable-all-cats').addEventListener('click', () => {
+  for (const m of SF_CATEGORY_META) appSettings.satisfactory.categories[m.key] = false;
+  for (const [id, ov] of Object.entries(appSettings.satisfactory.recipeOverrides || {})) {
+    if (ov && typeof ov.enabled === 'boolean') {
+      delete ov.enabled;
+      if (!ov.ratePerMin) delete appSettings.satisfactory.recipeOverrides[id];
+    }
+  }
+  persistSatisfactorySettings(true);
+  renderRecipeAccordion();
+  showToast('Alle Kategorien wurden deaktiviert – du kannst jetzt einzelne Rezepte gezielt einschalten.', 'info');
+});
+
+document.getElementById('sf-expand-all-cats').addEventListener('click', () => {
+  collapsedDuringSearch.clear();
+  for (const m of SF_CATEGORY_META) openRecipeCategories.add(m.key);
+  renderRecipeAccordion();
+});
+
+document.getElementById('sf-collapse-all-cats').addEventListener('click', () => {
+  openRecipeCategories.clear();
+  for (const m of SF_CATEGORY_META) collapsedDuringSearch.add(m.key);
+  renderRecipeAccordion();
+});
+
+document.getElementById('sf-reset-all-defaults').addEventListener('click', () => {
+  appSettings.satisfactory.targetRatePerMin = 10000;
+  appSettings.satisfactory.mode = 'rate';
+  for (const m of SF_CATEGORY_META) appSettings.satisfactory.categories[m.key] = true;
+  appSettings.satisfactory.recipeOverrides = {};
+  const inp = document.getElementById('sf-recipe-search');
+  if (inp) inp.value = '';
+  const flt = document.getElementById('sf-recipe-filter');
+  if (flt) flt.value = 'all';
+  collapsedDuringSearch.clear();
+  persistSatisfactorySettings(true);
+  renderRecipeAccordion();
+  showToast('Alles auf Standard zurueckgesetzt (10.000 / Min, alle 291 Rezepte aktiv)!', 'success');
 });
 
 document.getElementById('sf-reset-recipe-overrides').addEventListener('click', () => {

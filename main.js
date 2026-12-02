@@ -333,30 +333,71 @@ ipcMain.handle('games:launch', async (_event, payload) => {
       actions.push('Auto-Backup erstellt');
     }
   } else if (gameId === 'satisfactory') {
+    const sfSettings = settings.satisfactory || {};
+    const effectiveCategories = options.categories || sfSettings.categories;
+    const effectiveMode = options.mode || sfSettings.mode || 'rate';
+    const effectiveRate = Math.max(10, Math.min(60000, Number(options.targetPerMin) || sfSettings.targetRatePerMin || 10000));
+    const effectiveOverrides = options.recipeOverrides || sfSettings.recipeOverrides || {};
+
+    // Persist the exact launched settings so nothing is ever lost
+    saveSettings({
+      ...settings,
+      satisfactory: {
+        ...sfSettings,
+        targetRatePerMin: effectiveRate,
+        mode: effectiveMode,
+        categories: effectiveCategories,
+        recipeOverrides: effectiveOverrides,
+        autoSend: typeof options.autoSend === 'boolean' ? options.autoSend : sfSettings.autoSend,
+        autoBackup: typeof options.autoBackup === 'boolean' ? options.autoBackup : sfSettings.autoBackup
+      }
+    });
+
     const saved = satisfactory.saveProfile(game.dataPaths.configDir, options);
     satisfactory.enableConsoleInConfig(game.dataPaths.configDir);
     actions.push('Profil gespeichert & Konsole (F6) aktiviert');
 
-    const sfSettings = settings.satisfactory || {};
+    const wantsAnyMod = Boolean(options.infiniteMachines || options.freeHubUnlocks || options.freeBuilding);
+    if (wantsAnyMod && game.install.installDir) {
+      try {
+        const fsStat = await ficsit.getStatus(app.getPath('userData'), game.install.installDir);
+        if (fsStat.vanillaMode) {
+          await ficsit.setVanillaMode(app.getPath('userData'), game.install.installDir, false, () => {});
+          actions.push('Mods aktiviert (Vanilla-Modus beendet)');
+        }
+      } catch {
+        // continue cleanly
+      }
+    }
+
     const modDeploy = satisfactoryMod.deployToGame(
       game.install.installDir,
       Boolean(options.infiniteMachines),
-      options.categories || sfSettings.categories,
-      options.mode || sfSettings.mode || 'rate',
-      Number(options.targetPerMin) || sfSettings.targetRatePerMin || 10000,
-      options.recipeOverrides || sfSettings.recipeOverrides || {}
+      effectiveCategories,
+      effectiveMode,
+      effectiveRate,
+      effectiveOverrides
     );
     if (modDeploy.deployed) {
       actions.push(
         `Maschinen-Turbo (${modDeploy.count} Rezepte auf ${modDeploy.targetPerMin.toLocaleString('de-DE')} / Min) aktiv`
       );
     } else if (modDeploy.removed) {
-      actions.push('Maschinen-Turbo sauber deaktiviert (Normale Rezepte)');
+      actions.push('Maschinen-Turbo deaktiviert (Normale Rezepte)');
+    }
+
+    if (typeof options.freeHubUnlocks === 'boolean') {
+      const hubRes = satisfactoryMod.deployFreeHubUnlocks(game.install.installDir, options.freeHubUnlocks);
+      if (hubRes.deployed) actions.push(`HUB, MAM & Shop kostenlos (${hubRes.count})`);
+    }
+    if (typeof options.freeBuilding === 'boolean') {
+      const bldRes = satisfactoryMod.deployFreeBuilding(game.install.installDir, options.freeBuilding);
+      if (bldRes.deployed) actions.push(`Kostenlos bauen ab Spielstart (${bldRes.count})`);
     }
 
     if (saved.generatedCommands.length) {
       clipboard.writeText(saved.generatedCommands.join('\n'));
-      actions.push(`${saved.generatedCommands.length} Befehle in Zwischenablage`);
+      actions.push(`${saved.generatedCommands.length} Live-Befehle in Zwischenablage`);
     }
 
     if (options.autoBackup) {
