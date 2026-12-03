@@ -6,7 +6,10 @@ const root = path.resolve(__dirname, '..');
 const sfMod = require('../services/satisfactory-mod');
 
 function assertValidContentLibPatch(filePath, raw, { requireFullItemPaths = false } = {}) {
-  const lines = raw.split(/\r?\n/);
+  assert.ok(raw.includes('\r\n'), `${filePath}: MUST use Windows CRLF (\\r\\n) line endings so ContentLib splits Line 1 from JSON!`);
+  const firstBreak = raw.indexOf('\r\n');
+  assert.ok(firstBreak > 0 && !raw.slice(0, firstBreak).includes('\n'), `${filePath}: Line 1 must end with \\r\\n`);
+  const lines = raw.split('\r\n');
   assert.ok(lines[0].startsWith('//Game/'), `${filePath}: Line 1 must start with //Game/`);
   assert.ok(lines[0].endsWith('_C'), `${filePath}: Line 1 must end with _C`);
   assert.ok(!lines[0].slice(2).includes('//'), `${filePath}: Line 1 must not contain extra //`);

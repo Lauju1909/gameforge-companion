@@ -2,7 +2,7 @@ const fs = require('fs');
 const path = require('path');
 const https = require('https');
 
-const MOD_VERSION = '3.7.1';
+const MOD_VERSION = '3.8.0';
 const MOD_FEATURES = [
   'Alle 290+ Satisfactory-Maschinen-Rezepte frei einstellbar in Stueck pro Minute (100 bis 60.000 / Min)',
   'Jedes einzelne Rezept per Suche findbar & einzeln ein-/ausschaltbar oder mit eigenem Tempo',
@@ -89,6 +89,13 @@ const DEFAULT_CATEGORIES = {
   spaceElevator: true
 };
 
+function formatContentLibPatch(target, jsonObj) {
+  // CRITICAL: ContentLib on Windows splits Line 1 (target path) from the JSON body using CRLF (\r\n)!
+  // Using Unix LF (\n) causes ContentLib to merge Line 1 + JSON into the UE5 object path and fail!
+  const body = JSON.stringify(jsonObj, null, 2).replace(/\r?\n/g, '\r\n');
+  return `${target}\r\n${body}\r\n`;
+}
+
 // Default mode 'turbo': keeps normal machine inputs (all existing factory belts work!),
 // makes machines 10x-90x faster (0.25s) and outputs 50x (<= stack size) -> massively less material per item!
 function buildPatchContent(recipe, mode = 'turbo') {
@@ -114,7 +121,7 @@ function buildPatchContent(recipe, mode = 'turbo') {
     json.Ingredients = [];
   }
 
-  return `${recipe.target}\n${JSON.stringify(json, null, 2)}\n`;
+  return formatContentLibPatch(recipe.target, json);
 }
 
 function generateRepoModFiles(mode = 'turbo') {
@@ -286,7 +293,7 @@ function deployFreeHubUnlocks(installDir, enabled = true) {
     };
     fs.writeFileSync(
       path.join(schematicDir, `GameForge_Schematic_${safeName}.json`),
-      `${target}\n${JSON.stringify(json, null, 2)}\n`,
+      formatContentLibPatch(target, json),
       'utf8'
     );
     written += 1;
@@ -331,7 +338,7 @@ function deployFreeBuilding(installDir, enabled = true) {
     };
     fs.writeFileSync(
       path.join(targetDir, `GameForge_Build_${safeName}.json`),
-      `${target}\n${JSON.stringify(json, null, 2)}\n`,
+      formatContentLibPatch(target, json),
       'utf8'
     );
     written += 1;
@@ -691,7 +698,7 @@ function buildDynamicRecipePatch(
     }
   }
 
-  return `${recipe.target}\n${JSON.stringify(json, null, 2)}\n`;
+  return formatContentLibPatch(recipe.target, json);
 }
 
 function deployToGame(
