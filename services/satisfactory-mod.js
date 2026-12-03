@@ -2,7 +2,7 @@ const fs = require('fs');
 const path = require('path');
 const https = require('https');
 
-const MOD_VERSION = '3.8.0';
+const MOD_VERSION = '3.8.1';
 const MOD_FEATURES = [
   'Alle 290+ Satisfactory-Maschinen-Rezepte frei einstellbar in Stueck pro Minute (100 bis 60.000 / Min)',
   'Jedes einzelne Rezept per Suche findbar & einzeln ein-/ausschaltbar oder mit eigenem Tempo',
@@ -153,9 +153,22 @@ function getTargetSchematicDir(installDir) {
   return path.join(installDir, 'FactoryGame', 'Configs', 'ContentLib', 'SchematicPatches');
 }
 
+// The meta file lives OUTSIDE ContentLib's RecipePatches folder, otherwise ContentLib tries to load it as a
+// recipe patch and logs a "could not be loaded" error on every game start.
+function getMetaDir(targetDir) {
+  return path.join(targetDir, '..', '..', 'GameForgeCompanion');
+}
+
+function removeLegacyMeta(targetDir) {
+  const legacy = path.join(targetDir, META_FILENAME);
+  if (fs.existsSync(legacy)) {
+    try { fs.unlinkSync(legacy); } catch {}
+  }
+}
+
 function readInstalledMeta(targetDir) {
   if (!targetDir) return null;
-  const metaPath = path.join(targetDir, META_FILENAME);
+  const metaPath = path.join(getMetaDir(targetDir), META_FILENAME);
   if (!fs.existsSync(metaPath)) return null;
   try {
     return JSON.parse(fs.readFileSync(metaPath, 'utf8'));
@@ -166,7 +179,9 @@ function readInstalledMeta(targetDir) {
 
 function writeInstalledMeta(targetDir, version = MOD_VERSION, patchCount = 0, extra = {}) {
   if (!targetDir) return;
-  fs.mkdirSync(targetDir, { recursive: true });
+  const metaDir = getMetaDir(targetDir);
+  fs.mkdirSync(metaDir, { recursive: true });
+  removeLegacyMeta(targetDir);
   const meta = {
     installedVersion: version,
     installedAt: new Date().toISOString(),
@@ -176,7 +191,7 @@ function writeInstalledMeta(targetDir, version = MOD_VERSION, patchCount = 0, ex
     customOverrideCount: extra.customOverrideCount || 0,
     features: MOD_FEATURES
   };
-  fs.writeFileSync(path.join(targetDir, META_FILENAME), JSON.stringify(meta, null, 2), 'utf8');
+  fs.writeFileSync(path.join(metaDir, META_FILENAME), JSON.stringify(meta, null, 2), 'utf8');
 }
 
 function getInstalledStatus(installDir) {
@@ -351,10 +366,12 @@ function removeAllOwnMods(installDir) {
   const targetDir = getTargetPatchDir(installDir);
   const schematicDir = getTargetSchematicDir(installDir);
   if (targetDir) {
-    const metaPath = path.join(targetDir, META_FILENAME);
+    removeLegacyMeta(targetDir);
+    const metaPath = path.join(getMetaDir(targetDir), META_FILENAME);
     if (fs.existsSync(metaPath)) {
       try { fs.unlinkSync(metaPath); } catch {}
     }
+    try { fs.rmdirSync(getMetaDir(targetDir)); } catch {}
   }
   return {
     removedRecipes: removePatchesByPrefix(targetDir, 'GameForge_Patch_'),
