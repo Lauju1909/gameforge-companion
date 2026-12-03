@@ -2,7 +2,7 @@ const fs = require('fs');
 const path = require('path');
 const https = require('https');
 
-const MOD_VERSION = '3.8.1';
+const MOD_VERSION = '3.8.2';
 const MOD_FEATURES = [
   'Alle 290+ Satisfactory-Maschinen-Rezepte frei einstellbar in Stueck pro Minute (100 bis 60.000 / Min)',
   'Jedes einzelne Rezept per Suche findbar & einzeln ein-/ausschaltbar oder mit eigenem Tempo',
@@ -166,8 +166,30 @@ function removeLegacyMeta(targetDir) {
   }
 }
 
+// Automatically moves an old meta file (from app versions before 3.8.1) out of ContentLib's RecipePatches
+// folder into the new location. Runs on every app start / status check / game launch, so users never
+// have to do anything manually. Keeps the installed-version info intact.
+function migrateLegacyMeta(targetDir) {
+  if (!targetDir) return false;
+  const legacy = path.join(targetDir, META_FILENAME);
+  if (!fs.existsSync(legacy)) return false;
+  try {
+    const metaDir = getMetaDir(targetDir);
+    const newPath = path.join(metaDir, META_FILENAME);
+    fs.mkdirSync(metaDir, { recursive: true });
+    if (!fs.existsSync(newPath)) {
+      fs.copyFileSync(legacy, newPath);
+    }
+    fs.unlinkSync(legacy);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 function readInstalledMeta(targetDir) {
   if (!targetDir) return null;
+  migrateLegacyMeta(targetDir);
   const metaPath = path.join(getMetaDir(targetDir), META_FILENAME);
   if (!fs.existsSync(metaPath)) return null;
   try {
@@ -733,6 +755,7 @@ function deployToGame(
   }
 
   fs.mkdirSync(targetDir, { recursive: true });
+  migrateLegacyMeta(targetDir);
   removeAllGameForgePatches(targetDir);
 
   if (!enabled) {
@@ -930,6 +953,7 @@ module.exports = {
   MACHINE_RECIPES,
   generateRepoModFiles,
   getInstalledStatus,
+  migrateLegacyMeta,
   getRecipeCatalog,
   deployToGame,
   deployFreeHubUnlocks,

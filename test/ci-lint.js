@@ -72,6 +72,9 @@ function runCiChecks() {
   console.log(`PASS: 0 duplicate IDs, 0 outdated units, all ${idRefs.length} UI IDs & ${ipcRefs.length} IPC channels verified.`);
 
   console.log('=== CI Guardrail 3: Synthetic ContentLib Patch Builder Test (500/min, 550/min, Byproducts) ===');
+  const modSrc = fs.readFileSync(path.join(root, 'services', 'satisfactory-mod.js'), 'utf8');
+  assert.ok(modSrc.includes('migrateLegacyMeta'), 'Auto-migration of legacy meta file must exist');
+  assert.ok(!/path\.join\(targetDir, META_FILENAME\), JSON\.stringify/.test(modSrc), 'Meta file must never be written into ContentLib RecipePatches');
   const sampleRecipe = {
     id: 'Recipe_Plastic_C',
     target: '//Game/FactoryGame/Recipes/OilRefinery/Recipe_Plastic.Recipe_Plastic_C',

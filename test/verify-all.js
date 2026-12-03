@@ -99,6 +99,22 @@ async function run() {
   }
   console.log(`PASS: All ${catalog.recipes.length} live Satisfactory patches passed strict ContentLib parser validation (0 // errors)!`);
 
+  // Test automatic migration of the OLD meta file (app versions < 3.8.1 left it inside ContentLib's RecipePatches!)
+  const patchDirForMeta = path.join(sfInstallDir, 'FactoryGame', 'Configs', 'ContentLib', 'RecipePatches');
+  const legacyMeta = path.join(patchDirForMeta, 'GameForge_Mod_Meta.json');
+  const newMeta = path.join(sfInstallDir, 'FactoryGame', 'Configs', 'GameForgeCompanion', 'GameForge_Mod_Meta.json');
+  fs.mkdirSync(patchDirForMeta, { recursive: true });
+  fs.writeFileSync(legacyMeta, JSON.stringify({ installedVersion: '3.0.0', patchCount: 5 }), 'utf8');
+  sfMod.getInstalledStatus(sfInstallDir); // app start / status check must migrate automatically
+  assert.ok(!fs.existsSync(legacyMeta), 'Legacy meta must be auto-moved out of RecipePatches on status check');
+  assert.ok(fs.existsSync(newMeta), 'Meta must exist in new GameForgeCompanion folder');
+  fs.writeFileSync(legacyMeta, JSON.stringify({ installedVersion: '3.0.0' }), 'utf8');
+  sfMod.deployToGame(sfInstallDir, false); // even with turbo OFF the legacy file must be moved
+  assert.ok(!fs.existsSync(legacyMeta), 'Legacy meta must be auto-moved even when turbo is switched off');
+  const leftover = fs.readdirSync(patchDirForMeta).filter((f) => !f.startsWith('GameForge_') || f === 'GameForge_Mod_Meta.json');
+  assert.strictEqual(leftover.length, 0, `RecipePatches must contain only real patches, found: ${leftover.join(', ')}`);
+  console.log('PASS: Old meta file is auto-migrated out of ContentLib folder (status check + turbo off + redeploy).');
+
   // Test Free HUB/MAM Unlocks & Free Building + Clean Remove
   const hubRes = sfMod.deployFreeHubUnlocks(sfInstallDir, true);
   assert.ok(hubRes.count >= 300, `Expected 300+ HUB/MAM/Shop schematics, got ${hubRes.count}`);
