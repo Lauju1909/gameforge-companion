@@ -353,6 +353,36 @@
               <button type="button" class="btn btn-ghost btn-sm" id="sf-reset-recipe-overrides" style="display:none;">Einzel-Werte zuruecksetzen</button>
             </div>
 
+            <div class="overclock-preview-box">
+              <div class="overclock-preview-top">
+                <label for="sf-oc-preview-pct" style="font-size:12.5px;font-weight:700;color:var(--text-main);">
+                  &#9889; Uebersicht mit Ubertaktung &amp; Somersloop (Vorschau-Rechner)
+                </label>
+                <span class="pill" id="sf-oc-preview-pill">Vorschau: 100% &bull; 1x</span>
+              </div>
+              <div class="overclock-preview-controls">
+                <span style="font-size:12px;color:var(--text-muted);">Taktrate:</span>
+                <button type="button" class="btn btn-secondary btn-sm sf-oc-preset" data-oc="50">50%</button>
+                <button type="button" class="btn btn-primary btn-sm sf-oc-preset" data-oc="100">100%</button>
+                <button type="button" class="btn btn-secondary btn-sm sf-oc-preset" data-oc="150">150% (1 Schnecke)</button>
+                <button type="button" class="btn btn-secondary btn-sm sf-oc-preset" data-oc="200">200% (2 Schnecken)</button>
+                <button type="button" class="btn btn-secondary btn-sm sf-oc-preset" data-oc="250">250% (3 Schnecken)</button>
+                <input type="number" id="sf-oc-preview-pct" class="bp-rate-input" min="1" max="250" step="1" value="100" aria-label="Eigene Ubertaktung in Prozent" title="Eigene Taktrate von 1% bis 250%" />
+                <span style="font-size:12px;color:var(--text-muted);">%</span>
+                <span style="font-size:12px;color:var(--text-muted);margin-left:8px;">Somersloop:</span>
+                <select id="sf-oc-somersloop" class="select-input select-sm" aria-label="Somersloop Verstaerkung waehlen">
+                  <option value="1" selected>Ohne (1x)</option>
+                  <option value="1.25">1,25x (1 Slot von 4)</option>
+                  <option value="1.5">1,5x (halb voll)</option>
+                  <option value="1.75">1,75x (3 Slots von 4)</option>
+                  <option value="2">2x (Somersloop voll)</option>
+                </select>
+              </div>
+              <div style="font-size:11.5px;color:var(--text-muted);">
+                Zeigt dir live bei jedem Rezept (Hauptprodukt &amp; Abfallprodukt), wie viel <strong>pro Minute</strong> mit dieser Ubertaktung im Spiel herauskommt. <em>(Reines Kontrollfeld &ndash; aendert nichts an den Spiel-Dateien.)</em>
+              </div>
+            </div>
+
             <div class="recipe-summary-bar" id="sf-recipe-summary">Lade alle Rezepte aus deinem Satisfactory-Ordner...</div>
 
             <div class="recipe-accordion" id="sf-recipe-accordion">

@@ -26,6 +26,8 @@ const openRecipeCategories = new Set();
 const collapsedDuringSearch = new Set();
 let sfAutoSyncTimer = null;
 let sfRateInputTimer = null;
+let sfOcPreviewPct = 100;
+let sfOcSomersloop = 1;
 
 function normalizeSearchText(str) {
   return String(str || '')
@@ -678,6 +680,23 @@ function renderRecipeAccordion() {
           typeof ov.byproductRatePerMin === 'number' && ov.byproductRatePerMin >= 0 ? ov.byproductRatePerMin : '';
         const bpPlaceholder = isOn ? bpLive.rate : bpVanillaPerMin;
         const bpActiveBtnPct = isOn ? bpLive.activePct : 0;
+
+        // Overclock & Somersloop live preview calculation
+        const ocFactor = (sfOcPreviewPct / 100) * sfOcSomersloop;
+        const mainBaseForOc = isOn ? effectiveRate : r.baseRatePerMin;
+        const mainWithOc = Math.round(mainBaseForOc * ocFactor * 10) / 10;
+        const bpBaseForOc = r.byproduct ? (isOn ? bpLive.rate : bpVanillaPerMin) : 0;
+        const bpWithOc = r.byproduct ? Math.round(bpBaseForOc * ocFactor * 10) / 10 : 0;
+        const ocLabel =
+          sfOcSomersloop > 1
+            ? `${sfOcPreviewPct}% &bull; ${String(sfOcSomersloop).replace('.', ',')}x Somersloop`
+            : `${sfOcPreviewPct}% Taktrate`;
+        const showOcLine = sfOcPreviewPct !== 100 || sfOcSomersloop !== 1;
+        const ocLineHtml = showOcLine
+          ? `<div class="recipe-oc-line">&#9889; Mit ${ocLabel}: <strong>${mainWithOc.toLocaleString('de-DE')} ${r.unit}</strong>${
+              r.byproduct ? ` &bull; Abfallprodukt: <strong>${bpWithOc.toLocaleString('de-DE')} ${r.byproduct.unit}</strong>` : ''
+            }</div>`
+          : '';
         const bpHtml = r.byproduct
           ? `
             <div class="recipe-byproduct-bar">
@@ -712,6 +731,7 @@ function renderRecipeAccordion() {
             </div>
             ${r.ingredientsText || r.productsText ? `<div class="recipe-item-sub" style="color:#cbd5e1;"><strong>Rezept:</strong> ${r.ingredientsText || '?'} &rarr; ${r.productsText || r.name}</div>` : ''}
             <div class="recipe-item-sub">${r.machine} &bull; Spiel-Standard: ${r.baseRatePerMin} ${r.unit} &bull; Aktiv: <strong>${activeText}</strong></div>
+            ${ocLineHtml}
             ${bpHtml}
           </div>
           <div class="recipe-item-controls">
@@ -1190,6 +1210,42 @@ document.getElementById('sf-clear-search').addEventListener('click', () => {
 document.getElementById('sf-recipe-filter').addEventListener('change', () => {
   collapsedDuringSearch.clear();
   renderRecipeAccordion();
+});
+
+function updateOverclockPreviewUI() {
+  const pctInp = document.getElementById('sf-oc-preview-pct');
+  if (pctInp && Number(pctInp.value) !== sfOcPreviewPct) pctInp.value = sfOcPreviewPct;
+  const pill = document.getElementById('sf-oc-preview-pill');
+  if (pill) {
+    const slStr = String(sfOcSomersloop).replace('.', ',');
+    pill.textContent = `Vorschau: ${sfOcPreviewPct}% \u2022 ${slStr}x`;
+  }
+  document.querySelectorAll('.sf-oc-preset').forEach((b) => {
+    const match = Number(b.dataset.oc) === sfOcPreviewPct;
+    b.classList.toggle('btn-primary', match);
+    b.classList.toggle('btn-secondary', !match);
+  });
+  renderRecipeAccordion();
+}
+
+document.querySelectorAll('.sf-oc-preset').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    sfOcPreviewPct = Math.max(1, Math.min(250, Number(btn.dataset.oc) || 100));
+    updateOverclockPreviewUI();
+  });
+});
+
+document.getElementById('sf-oc-preview-pct').addEventListener('input', (e) => {
+  const val = Number(e.target.value);
+  if (val >= 1 && val <= 250) {
+    sfOcPreviewPct = Math.round(val);
+    updateOverclockPreviewUI();
+  }
+});
+
+document.getElementById('sf-oc-somersloop').addEventListener('change', (e) => {
+  sfOcSomersloop = Number(e.target.value) || 1;
+  updateOverclockPreviewUI();
 });
 
 document.getElementById('sf-enable-all-cats').addEventListener('click', () => {

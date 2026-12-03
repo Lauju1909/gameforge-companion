@@ -1423,3 +1423,36 @@ body.high-contrast .toggle:checked::after {
   border: 1px solid var(--border-hover);
   border-radius: 5px;
 }
+
+
+/* ==================== OVERCLOCK & SOMERSLOOP PREVIEW ==================== */
+.overclock-preview-box {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgba(245, 158, 11, 0.08);
+  border: 1px solid rgba(245, 158, 11, 0.3);
+}
+
+.overclock-preview-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.overclock-preview-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+
+.recipe-oc-line {
+  font-size: 11.5px;
+  color: #34d399;
+  margin-top: 2px;
+}
