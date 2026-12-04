@@ -1425,34 +1425,96 @@ body.high-contrast .toggle:checked::after {
 }
 
 
-/* ==================== OVERCLOCK & SOMERSLOOP PREVIEW ==================== */
-.overclock-preview-box {
+
+
+/* ==================== PER-RECIPE OVERCLOCK & SOMERSLOOP ==================== */
+.recipe-oc-bar {
+  margin-top: 8px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  background: rgba(245, 158, 11, 0.06);
+  border: 1px solid rgba(245, 158, 11, 0.22);
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  padding: 10px 12px;
-  border-radius: 10px;
-  background: rgba(245, 158, 11, 0.08);
-  border: 1px solid rgba(245, 158, 11, 0.3);
+  gap: 5px;
 }
 
-.overclock-preview-top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  flex-wrap: wrap;
+.recipe-oc-bar.is-active {
+  background: rgba(245, 158, 11, 0.13);
+  border-color: rgba(245, 158, 11, 0.55);
 }
 
-.overclock-preview-controls {
+.recipe-oc-controls {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 4px;
   align-items: center;
+}
+
+.oc-label {
+  font-size: 11px;
+  color: #fbbf24;
+  font-weight: 600;
+}
+
+.oc-label.oc-muted {
+  color: var(--text-muted);
+  font-weight: 400;
+}
+
+.oc-preset-btn {
+  padding: 2px 6px;
+  font-size: 11px;
+  border-radius: 5px;
+  border: 1px solid var(--border-hover);
+  background: var(--bg-elevated);
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.oc-preset-btn:hover {
+  color: var(--text-main);
+  border-color: #f59e0b;
+}
+
+.oc-preset-btn.active {
+  background: #f59e0b;
+  color: #111827;
+  border-color: #f59e0b;
+  font-weight: 700;
+}
+
+.oc-clock-input {
+  width: 58px;
+  padding: 2px 6px;
+  font-size: 11.5px;
+  text-align: right;
+  background: #0d1118;
+  color: var(--text-main);
+  border: 1px solid var(--border-hover);
+  border-radius: 5px;
+}
+
+.oc-sloop-select {
+  padding: 2px 6px;
+  font-size: 11px;
+  background: #0d1118;
+  color: var(--text-main);
+  border: 1px solid var(--border-hover);
+  border-radius: 5px;
+}
+
+.oc-reset-btn {
+  padding: 1px 6px;
+  font-size: 11.5px;
+  border-radius: 5px;
+  border: 1px solid var(--border-hover);
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
 }
 
 .recipe-oc-line {
   font-size: 11.5px;
   color: #34d399;
-  margin-top: 2px;
 }

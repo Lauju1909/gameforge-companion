@@ -21,8 +21,8 @@ const REMOTE_PATCH_BASE_URL =
 const RECIPE_CATEGORIES = {
   smelter: 'Schmelzofen & Giesserei (Barren)',
   constructor: 'Konstruktor (Basis-Teile)',
-  assembler: 'Manufaktor (Baugruppen)',
-  manufacturer: 'Fabrikator (High-Tech)',
+  assembler: 'Fabrikator (Baugruppen)',
+  manufacturer: 'Manufaktor (High-Tech)',
   refinery: 'Raffinerie (Kunststoff, Gummi, Alu)',
   spaceElevator: 'Weltraumlift (Projekt-Teile)'
 };
@@ -437,14 +437,14 @@ const MACHINE_LABELS = [
   [/Build_SmelterMk1/, 'Schmelzofen'],
   [/Build_FoundryMk1/, 'Giesserei'],
   [/Build_ConstructorMk1/, 'Konstruktor'],
-  [/Build_AssemblerMk1/, 'Manufaktor'],
-  [/Build_ManufacturerMk1/, 'Fabrikator'],
+  [/Build_AssemblerMk1/, 'Fabrikator'],
+  [/Build_ManufacturerMk1/, 'Manufaktor'],
   [/Build_OilRefinery/, 'Raffinerie'],
   [/Build_Blender/, 'Mixer'],
-  [/Build_Packager/, 'Verpacker'],
+  [/Build_Packager/, 'Umfuellanlage'],
   [/Build_HadronCollider/, 'Teilchenbeschleuniger'],
   [/Build_Converter/, 'Konverter'],
-  [/Build_QuantumEncoder/, 'Quanten-Encoder']
+  [/Build_QuantumEncoder/, 'Quantenkodierer']
 ];
 
 function getMachineLabel(producedIn) {
@@ -465,6 +465,60 @@ function classifyMachineCategory(producedIn, products = [], className = '') {
   if (/Build_(ManufacturerMk1|HadronCollider|Converter|QuantumEncoder)/.test(s)) return 'manufacturer';
   if (/Build_(OilRefinery|Blender|Packager)/.test(s)) return 'refinery';
   return 'spaceElevator';
+}
+
+// Real Satisfactory machine rules (Power Shards / Somersloop), used for the per-recipe overclock calculator.
+// Values are read from the game's own Docs\de.json when available; this table is the fallback
+// (e.g. Docs report 0 Somersloop slots for the Smelter although the game gives it 1 slot).
+const MACHINE_SPECS_FALLBACK = {
+  Build_SmelterMk1_C: { slots: 1, boost: 1.0, power: 4 },
+  Build_ConstructorMk1_C: { slots: 1, boost: 1.0, power: 4 },
+  Build_FoundryMk1_C: { slots: 2, boost: 0.5, power: 16 },
+  Build_AssemblerMk1_C: { slots: 2, boost: 0.5, power: 15 },
+  Build_OilRefinery_C: { slots: 2, boost: 0.5, power: 30 },
+  Build_ManufacturerMk1_C: { slots: 4, boost: 0.25, power: 55 },
+  Build_Blender_C: { slots: 4, boost: 0.25, power: 75 },
+  Build_Packager_C: { slots: 0, boost: 1.0, power: 10 },
+  Build_HadronCollider_C: { slots: 4, boost: 0.25, power: 0 },
+  Build_Converter_C: { slots: 2, boost: 0.5, power: 0 },
+  Build_QuantumEncoder_C: { slots: 4, boost: 0.25, power: 0 }
+};
+const VARIABLE_POWER_MACHINES = new Set(['Build_HadronCollider_C', 'Build_Converter_C', 'Build_QuantumEncoder_C']);
+const DEFAULT_POWER_EXPONENT = 1.321929;
+
+function getMachineClassFromProducedIn(producedIn) {
+  const m = String(producedIn || '').match(MACHINE_REGEX);
+  if (!m) return null;
+  const key = `Build_${m[1]}_C`;
+  return MACHINE_SPECS_FALLBACK[key] ? key : null;
+}
+
+function buildMachineSpecs(docs) {
+  const specs = {};
+  for (const [cls, fb] of Object.entries(MACHINE_SPECS_FALLBACK)) {
+    specs[cls] = { machineClass: cls, name: null, slots: fb.slots, boost: fb.boost, power: fb.power, exponent: DEFAULT_POWER_EXPONENT };
+  }
+  for (const g of docs || []) {
+    if (!Array.isArray(g.Classes)) continue;
+    for (const c of g.Classes) {
+      const spec = specs[c.ClassName];
+      if (!spec) continue;
+      if (c.mDisplayName) spec.name = String(c.mDisplayName).trim();
+      const docSlots = parseInt(c.mProductionShardSlotSize, 10);
+      const docBoost = parseFloat(c.mProductionShardBoostMultiplier);
+      if (c.mCanChangeProductionBoost === 'False') {
+        spec.slots = 0;
+      } else if (docSlots > 0) {
+        spec.slots = docSlots;
+        if (docBoost > 0) spec.boost = docBoost;
+      }
+      const docPower = parseFloat(c.mPowerConsumption);
+      if (docPower > 0) spec.power = docPower;
+      const docExp = parseFloat(c.mPowerConsumptionExponent);
+      if (docExp > 0) spec.exponent = docExp;
+    }
+  }
+  return specs;
 }
 
 let cachedDocsInstallDir = null;
@@ -495,6 +549,7 @@ function loadAllRecipesFromGameDocs(installDir, forceRefresh = false) {
     const recipeGroup = docs.find((g) => g.NativeClass && g.NativeClass.includes('FGRecipe'));
     if (!recipeGroup || !Array.isArray(recipeGroup.Classes)) return null;
 
+    const machineSpecs = buildMachineSpecs(docs);
     const seen = new Set();
     const list = [];
     for (const c of recipeGroup.Classes) {
@@ -544,12 +599,31 @@ function loadAllRecipesFromGameDocs(installDir, forceRefresh = false) {
         };
       }
 
+      const machineClass = getMachineClassFromProducedIn(c.mProducedIn);
+      const spec = machineClass ? machineSpecs[machineClass] : null;
+      const isVariablePower = machineClass ? VARIABLE_POWER_MACHINES.has(machineClass) : false;
+      let powerMin = spec ? spec.power : 0;
+      let powerMax = powerMin;
+      if (isVariablePower) {
+        const vc = parseFloat(c.mVariablePowerConsumptionConstant) || 0;
+        const vf = parseFloat(c.mVariablePowerConsumptionFactor) || 0;
+        powerMin = vc;
+        powerMax = vc + vf;
+      }
+
       list.push({
         id: safeName,
         name: displayName,
         isAlternate,
         category: classifyMachineCategory(c.mProducedIn, products, safeName),
-        machine: getMachineLabel(c.mProducedIn),
+        machine: (spec && spec.name) || getMachineLabel(c.mProducedIn),
+        machineClass,
+        sloopSlots: spec ? spec.slots : 0,
+        sloopBoost: spec ? spec.boost : 1,
+        powerMin,
+        powerMax,
+        powerVariable: isVariablePower,
+        powerExponent: spec ? spec.exponent : DEFAULT_POWER_EXPONENT,
         baseRatePerMin,
         unit: isFluid ? 'm\u00b3/Min' : 'Stueck/Min',
         ingredientsText,
@@ -593,6 +667,13 @@ function getRecipeCatalog(installDir) {
           isAlternate: r.isAlternate,
           category: r.category,
           machine: r.machine,
+          machineClass: r.machineClass,
+          sloopSlots: r.sloopSlots,
+          sloopBoost: r.sloopBoost,
+          powerMin: r.powerMin,
+          powerMax: r.powerMax,
+          powerVariable: r.powerVariable,
+          powerExponent: r.powerExponent,
           baseRatePerMin: r.baseRatePerMin,
           baseProductAmount,
           unit: r.unit,

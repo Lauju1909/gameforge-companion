@@ -66,6 +66,9 @@ function runCiChecks() {
   const missingIds = idRefs.filter((id) => !html.includes(`id="${id}"`));
   assert.strictEqual(missingIds.length, 0, `Missing HTML IDs: ${missingIds.join(', ')}`);
 
+  assert.ok(!/isOn \? bpLive\.(rate|activePct)/.test(appJs), 'bpLive is null for recipes without byproduct - never dereference it unguarded (this broke expanding categories!)');
+  assert.ok(!html.includes('sf-oc-preview'), 'Overclock must be per recipe only - no global overclock box');
+  assert.ok(appJs.includes('computeRecipeOverclock') && appJs.includes('oc-sloop-select'), 'Per-recipe overclock/Somersloop controls must exist');
   const ipcRefs = [...preloadJs.matchAll(/ipcRenderer\.invoke\(['"]([^'"]+)['"]/g)].map((m) => m[1]);
   const missingHandlers = ipcRefs.filter((ch) => !mainJs.includes(`ipcMain.handle('${ch}'`));
   assert.strictEqual(missingHandlers.length, 0, `Missing IPC handlers: ${missingHandlers.join(', ')}`);
