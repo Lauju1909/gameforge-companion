@@ -26,8 +26,6 @@ const openRecipeCategories = new Set();
 const collapsedDuringSearch = new Set();
 let sfAutoSyncTimer = null;
 let sfRateInputTimer = null;
-let sfOcPreviewPct = 100;
-let sfOcSomersloop = 1;
 
 function normalizeSearchText(str) {
   return String(str || '')
@@ -356,11 +354,11 @@ function readSatisfactoryForm() {
 }
 
 const SF_CATEGORY_META = [
-  { key: 'smelter', title: 'Schmelzofen & Giesserei', desc: 'Eisen-, Kupfer-, Caterium-, Stahl- & Alubarren' },
+  { key: 'smelter', title: 'Schmelzofen & Gießerei', desc: 'Eisen-, Kupfer-, Caterium-, Stahl- & Alubarren' },
   { key: 'constructor', title: 'Konstruktor (Basis-Teile)', desc: 'Platten, Stangen, Schrauben, Beton, Draht, Kabel, Rohre, Quarz' },
-  { key: 'assembler', title: 'Manufaktor (Baugruppen)', desc: 'Verstaerkte Platten, Rotor, Rahmen, Stator, Motor, Platinen' },
-  { key: 'manufacturer', title: 'Fabrikator & High-Tech', desc: 'Schwere Rahmen, Computer, Supercomputer, Teilchenbeschleuniger' },
-  { key: 'refinery', title: 'Raffinerie, Mixer & Verpacker', desc: 'Kunststoff, Gummi, Treibstoff, Fluessigkeiten & Alu-Verarbeitung' },
+  { key: 'assembler', title: 'Fabrikator (Baugruppen)', desc: 'Verstaerkte Platten, Rotor, Rahmen, Stator, Motor, Platinen' },
+  { key: 'manufacturer', title: 'Manufaktor & High-Tech', desc: 'Schwere Rahmen, Computer, Supercomputer, Teilchenbeschleuniger' },
+  { key: 'refinery', title: 'Raffinerie, Mixer & Umfüllanlage', desc: 'Kunststoff, Gummi, Treibstoff, Fluessigkeiten & Alu-Verarbeitung' },
   { key: 'spaceElevator', title: 'Weltraumlift (Projekt-Teile)', desc: 'Intelligente Beschichtung, Vielseitige Rahmen, Autom. Verkabelung' }
 ];
 
@@ -425,6 +423,138 @@ function computeCyclePreview(targetPerMin, baseProductAmount = 1) {
   const outputAmount = Math.min(maxAllowed, Math.max(baseAmt, minNeededAmount));
   const duration = Math.max(0.05, Number(((outputAmount * 60) / rate).toFixed(3)));
   return { outputAmount, duration, rate };
+}
+
+// ==================== PER-RECIPE OVERCLOCK & SOMERSLOOP (like in Satisfactory) ====================
+// Satisfactory rules:
+//  - Clock speed 1% - 250% per machine. Over 100% needs Power Shards: 1 = 150%, 2 = 200%, 3 = 250%.
+//  - Output & inputs scale linearly with clock speed.
+//  - Power = base power x (clock)^1.321929.
+//  - Somersloops (Production Amplification) only raise OUTPUT (inputs stay the same).
+//    Each slot adds the machine's boost (Constructor/Smelter 1 slot = 2x, Foundry/Fabrikator/Refinery 2 slots x0.5, Manufaktor/Mixer 4 slots x0.25).
+//    Power is multiplied by (output boost)^2.
+const OC_PRESETS = [50, 100, 150, 200, 250];
+
+function fmtNum(v, digits = 1) {
+  const f = 10 ** digits;
+  return (Math.round(Number(v) * f) / f).toLocaleString('de-DE');
+}
+
+function pruneRecipeOverride(id) {
+  const all = appSettings.satisfactory.recipeOverrides;
+  const ov = all[id];
+  if (!ov) return;
+  const meaningful = Object.keys(ov).some((k) => ov[k] !== undefined && ov[k] !== null);
+  if (!meaningful) delete all[id];
+}
+
+function hasOcOverride(ov) {
+  return Boolean(ov && ((Number(ov.clockPct) >= 1 && Number(ov.clockPct) !== 100) || Number(ov.sloopSlots) > 0));
+}
+
+function isOverrideCustom(ov) {
+  return Boolean(
+    ov &&
+      (typeof ov.enabled === 'boolean' ||
+        Number(ov.ratePerMin) > 0 ||
+        typeof ov.byproductPct === 'number' ||
+        typeof ov.byproductRatePerMin === 'number' ||
+        hasOcOverride(ov))
+  );
+}
+
+function resetTurboKeepOverclock(id) {
+  const all = appSettings.satisfactory.recipeOverrides;
+  const ov = all[id];
+  if (!ov) return;
+  const keep = {};
+  if (ov.clockPct !== undefined) keep.clockPct = ov.clockPct;
+  if (ov.sloopSlots !== undefined) keep.sloopSlots = ov.sloopSlots;
+  if (Object.keys(keep).length) all[id] = keep;
+  else delete all[id];
+}
+
+function getRecipeClockPct(ov) {
+  const v = Number(ov && ov.clockPct);
+  return v >= 1 && v <= 250 ? Math.round(v) : 100;
+}
+
+function computeRecipeOverclock(r, ov, mainBase, bpBase) {
+  const clockPct = getRecipeClockPct(ov);
+  const maxSlots = Math.max(0, Number(r.sloopSlots) || 0);
+  const slots = Math.max(0, Math.min(maxSlots, Math.round(Number(ov && ov.sloopSlots) || 0)));
+  const boostMult = 1 + slots * (Number(r.sloopBoost) || 1);
+  const clock = clockPct / 100;
+  const outFactor = clock * boostMult;
+  const exp = Number(r.powerExponent) || 1.321929;
+  const powerFactor = Math.pow(clock, exp) * boostMult * boostMult;
+  const shards = clockPct > 100 ? Math.ceil((clockPct - 100) / 50) : 0;
+  return {
+    clockPct,
+    slots,
+    maxSlots,
+    boostMult,
+    shards,
+    isDefault: clockPct === 100 && slots === 0,
+    mainPerMin: mainBase * outFactor,
+    bpPerMin: bpBase * outFactor,
+    powerMin: (Number(r.powerMin) || 0) * powerFactor,
+    powerMax: (Number(r.powerMax) || 0) * powerFactor
+  };
+}
+
+function buildOverclockHtml(r, oc) {
+  const presetBtns = OC_PRESETS.map(
+    (p) =>
+      `<button type="button" class="oc-preset-btn${oc.clockPct === p ? ' active' : ''}" data-oc="${p}">${p}%</button>`
+  ).join('');
+
+  let sloopOpts = '';
+  if (oc.maxSlots > 0) {
+    for (let n = 0; n <= oc.maxSlots; n += 1) {
+      const mult = 1 + n * (Number(r.sloopBoost) || 1);
+      sloopOpts += `<option value="${n}"${n === oc.slots ? ' selected' : ''}>${
+        n === 0 ? 'Ohne Somersloop (1x)' : `${n} von ${oc.maxSlots} Slots (${String(mult).replace('.', ',')}x)`
+      }</option>`;
+    }
+  }
+  const sloopHtml =
+    oc.maxSlots > 0
+      ? `<span class="oc-label">Somersloop:</span><select class="oc-sloop-select" aria-label="Somersloop-Slots fuer ${r.name}">${sloopOpts}</select>`
+      : `<span class="oc-label oc-muted">Somersloop: ${r.machine} hat keinen Slot</span>`;
+
+  const powerStr =
+    r.powerMax <= 0
+      ? 'variabel'
+      : Math.abs(oc.powerMin - oc.powerMax) < 0.05
+        ? `${fmtNum(oc.powerMax, 1)} MW`
+        : `${fmtNum(oc.powerMin, 0)}\u2013${fmtNum(oc.powerMax, 0)} MW`;
+
+  const resultParts = [
+    `Ergebnis pro Maschine: <strong>${fmtNum(oc.mainPerMin)} ${r.unit}</strong>`
+  ];
+  if (r.byproduct) {
+    resultParts.push(`Abfallprodukt: <strong>${fmtNum(oc.bpPerMin)} ${r.byproduct.unit}</strong>`);
+  }
+  resultParts.push(`Strom: <strong>${powerStr}</strong>`);
+  const needs = [];
+  if (oc.shards > 0) needs.push(`${oc.shards} Kraftschnecke${oc.shards > 1 ? 'n' : ''}`);
+  if (oc.slots > 0) needs.push(`${oc.slots} Somersloop${oc.slots > 1 ? 's' : ''}`);
+  if (needs.length) resultParts.push(`Benoetigt: <strong>${needs.join(' + ')}</strong>`);
+
+  return `
+    <div class="recipe-oc-bar${oc.isDefault ? '' : ' is-active'}">
+      <div class="recipe-oc-controls">
+        <span class="oc-label">&#9889; Uebertaktung:</span>
+        ${presetBtns}
+        <input type="number" class="oc-clock-input" min="1" max="250" step="1" value="${oc.clockPct}" aria-label="Taktrate in Prozent fuer ${r.name}" title="Taktrate 1% bis 250% (ueber 100% brauchst du Kraftschnecken wie im Spiel)" />
+        <span class="oc-label">%</span>
+        ${sloopHtml}
+        ${oc.isDefault ? '' : '<button type="button" class="oc-reset-btn" title="Uebertaktung dieses Rezepts zuruecksetzen">&#8634;</button>'}
+      </div>
+      <div class="recipe-oc-line">${resultParts.join(' &bull; ')}</div>
+    </div>
+  `;
 }
 
 function updateSaveBadge(text) {
@@ -530,7 +660,7 @@ function renderRecipeAccordion() {
     const ov = overrides[r.id];
     const isOn = ov && typeof ov.enabled === 'boolean' ? ov.enabled : cats[r.category] !== false;
     if (isOn) totalEnabled += 1;
-    if (ov && (typeof ov.enabled === 'boolean' || Number(ov.ratePerMin) > 0)) totalCustom += 1;
+    if (isOverrideCustom(ov)) totalCustom += 1;
   }
 
   if (summaryEl) {
@@ -557,7 +687,7 @@ function renderRecipeAccordion() {
     const visibleRecipes = catRecipes.filter((r) => {
       const ov = overrides[r.id];
       const isOn = ov && typeof ov.enabled === 'boolean' ? ov.enabled : catEnabledDefault;
-      const isCustom = Boolean(ov && (typeof ov.enabled === 'boolean' || Number(ov.ratePerMin) > 0));
+      const isCustom = isOverrideCustom(ov);
 
       if (filter === 'custom' && !isCustom) return false;
       if (filter === 'enabled' && !isOn) return false;
@@ -580,7 +710,7 @@ function renderRecipeAccordion() {
       const ov = overrides[r.id];
       const isOn = ov && typeof ov.enabled === 'boolean' ? ov.enabled : catEnabledDefault;
       if (isOn) catActiveCount += 1;
-      if (ov && (typeof ov.enabled === 'boolean' || Number(ov.ratePerMin) > 0)) catCustomCount += 1;
+      if (isOverrideCustom(ov)) catCustomCount += 1;
     }
 
     const isOpen = isFilteredView
@@ -614,7 +744,7 @@ function renderRecipeAccordion() {
       e.stopPropagation();
       appSettings.satisfactory.categories[meta.key] = false;
       for (const r of catRecipes) {
-        delete appSettings.satisfactory.recipeOverrides[r.id];
+        resetTurboKeepOverclock(r.id);
       }
       persistSatisfactorySettings(true);
       renderRecipeAccordion();
@@ -630,7 +760,7 @@ function renderRecipeAccordion() {
         const ov = appSettings.satisfactory.recipeOverrides[r.id];
         if (ov && typeof ov.enabled === 'boolean') {
           delete ov.enabled;
-          if (!ov.ratePerMin) delete appSettings.satisfactory.recipeOverrides[r.id];
+          pruneRecipeOverride(r.id);
         }
       }
       persistSatisfactorySettings(true);
@@ -661,7 +791,7 @@ function renderRecipeAccordion() {
         const isOn = typeof ov.enabled === 'boolean' ? ov.enabled : catEnabledDefault;
         const customRate = Number(ov.ratePerMin) > 0 ? Number(ov.ratePerMin) : '';
         const hasCustomBp = typeof ov.byproductPct === 'number' || typeof ov.byproductRatePerMin === 'number';
-        const isCustom = typeof ov.enabled === 'boolean' || customRate !== '' || hasCustomBp;
+        const isCustom = typeof ov.enabled === 'boolean' || customRate !== '' || hasCustomBp || hasOcOverride(ov);
         const effectiveRate = customRate || globalRate;
 
         const cycle = computeCyclePreview(effectiveRate, r.baseProductAmount || 1);
@@ -678,25 +808,12 @@ function renderRecipeAccordion() {
           : null;
         const customBpInputVal =
           typeof ov.byproductRatePerMin === 'number' && ov.byproductRatePerMin >= 0 ? ov.byproductRatePerMin : '';
-        const bpPlaceholder = isOn ? bpLive.rate : bpVanillaPerMin;
-        const bpActiveBtnPct = isOn ? bpLive.activePct : 0;
+        const bpPlaceholder = isOn && bpLive ? bpLive.rate : bpVanillaPerMin;
+        const bpActiveBtnPct = isOn && bpLive ? bpLive.activePct : 0;
 
-        // Overclock & Somersloop live preview calculation
-        const ocFactor = (sfOcPreviewPct / 100) * sfOcSomersloop;
-        const mainBaseForOc = isOn ? effectiveRate : r.baseRatePerMin;
-        const mainWithOc = Math.round(mainBaseForOc * ocFactor * 10) / 10;
-        const bpBaseForOc = r.byproduct ? (isOn ? bpLive.rate : bpVanillaPerMin) : 0;
-        const bpWithOc = r.byproduct ? Math.round(bpBaseForOc * ocFactor * 10) / 10 : 0;
-        const ocLabel =
-          sfOcSomersloop > 1
-            ? `${sfOcPreviewPct}% &bull; ${String(sfOcSomersloop).replace('.', ',')}x Somersloop`
-            : `${sfOcPreviewPct}% Taktrate`;
-        const showOcLine = sfOcPreviewPct !== 100 || sfOcSomersloop !== 1;
-        const ocLineHtml = showOcLine
-          ? `<div class="recipe-oc-line">&#9889; Mit ${ocLabel}: <strong>${mainWithOc.toLocaleString('de-DE')} ${r.unit}</strong>${
-              r.byproduct ? ` &bull; Abfallprodukt: <strong>${bpWithOc.toLocaleString('de-DE')} ${r.byproduct.unit}</strong>` : ''
-            }</div>`
-          : '';
+        // Per-recipe overclock (Kraftschnecken) & Somersloop calculator - exactly like the in-game machine panel
+        const oc = computeRecipeOverclock(r, ov, isOn ? effectiveRate : r.baseRatePerMin, r.byproduct ? (isOn && bpLive ? bpLive.rate : bpVanillaPerMin) : 0);
+        const ocHtml = buildOverclockHtml(r, oc);
         const bpHtml = r.byproduct
           ? `
             <div class="recipe-byproduct-bar">
@@ -731,7 +848,7 @@ function renderRecipeAccordion() {
             </div>
             ${r.ingredientsText || r.productsText ? `<div class="recipe-item-sub" style="color:#cbd5e1;"><strong>Rezept:</strong> ${r.ingredientsText || '?'} &rarr; ${r.productsText || r.name}</div>` : ''}
             <div class="recipe-item-sub">${r.machine} &bull; Spiel-Standard: ${r.baseRatePerMin} ${r.unit} &bull; Aktiv: <strong>${activeText}</strong></div>
-            ${ocLineHtml}
+            ${ocHtml}
             ${bpHtml}
           </div>
           <div class="recipe-item-controls">
@@ -776,6 +893,50 @@ function renderRecipeAccordion() {
           }
         }
 
+        // Per-recipe overclock / Somersloop controls (saved per recipe; pure calculator like the in-game machine panel)
+        const setOc = (patch) => {
+          if (!appSettings.satisfactory.recipeOverrides[r.id]) {
+            appSettings.satisfactory.recipeOverrides[r.id] = {};
+          }
+          const target = appSettings.satisfactory.recipeOverrides[r.id];
+          for (const [k, v] of Object.entries(patch)) {
+            if (v === null) delete target[k];
+            else target[k] = v;
+          }
+          pruneRecipeOverride(r.id);
+          persistSatisfactorySettings(false);
+          renderRecipeAccordion();
+        };
+        rowEl.querySelectorAll('.oc-preset-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const pct = Number(btn.dataset.oc);
+            setOc({ clockPct: pct === 100 ? null : pct });
+          });
+        });
+        const ocClockInp = rowEl.querySelector('.oc-clock-input');
+        if (ocClockInp) {
+          ocClockInp.addEventListener('change', () => {
+            const v = Math.round(Number(ocClockInp.value));
+            if (v >= 1 && v <= 250) {
+              setOc({ clockPct: v === 100 ? null : v });
+            } else {
+              showToast('Taktrate muss zwischen 1% und 250% liegen.', 'error');
+              renderRecipeAccordion();
+            }
+          });
+        }
+        const ocSloopSel = rowEl.querySelector('.oc-sloop-select');
+        if (ocSloopSel) {
+          ocSloopSel.addEventListener('change', () => {
+            const n = Number(ocSloopSel.value) || 0;
+            setOc({ sloopSlots: n > 0 ? n : null });
+          });
+        }
+        const ocResetBtn = rowEl.querySelector('.oc-reset-btn');
+        if (ocResetBtn) {
+          ocResetBtn.addEventListener('click', () => setOc({ clockPct: null, sloopSlots: null }));
+        }
+
         const rateInp = rowEl.querySelector('.recipe-rate-input');
         rateInp.addEventListener('change', () => {
           const val = Number(rateInp.value);
@@ -790,9 +951,7 @@ function renderRecipeAccordion() {
             }
           } else {
             delete appSettings.satisfactory.recipeOverrides[r.id].ratePerMin;
-            if (typeof appSettings.satisfactory.recipeOverrides[r.id].enabled !== 'boolean') {
-              delete appSettings.satisfactory.recipeOverrides[r.id];
-            }
+            pruneRecipeOverride(r.id);
           }
           persistSatisfactorySettings(true);
           renderRecipeAccordion();
@@ -805,9 +964,7 @@ function renderRecipeAccordion() {
           }
           if (toggleInp.checked === catEnabledDefault) {
             delete appSettings.satisfactory.recipeOverrides[r.id].enabled;
-            if (!appSettings.satisfactory.recipeOverrides[r.id].ratePerMin) {
-              delete appSettings.satisfactory.recipeOverrides[r.id];
-            }
+            pruneRecipeOverride(r.id);
           } else {
             appSettings.satisfactory.recipeOverrides[r.id].enabled = toggleInp.checked;
           }
@@ -1212,48 +1369,12 @@ document.getElementById('sf-recipe-filter').addEventListener('change', () => {
   renderRecipeAccordion();
 });
 
-function updateOverclockPreviewUI() {
-  const pctInp = document.getElementById('sf-oc-preview-pct');
-  if (pctInp && Number(pctInp.value) !== sfOcPreviewPct) pctInp.value = sfOcPreviewPct;
-  const pill = document.getElementById('sf-oc-preview-pill');
-  if (pill) {
-    const slStr = String(sfOcSomersloop).replace('.', ',');
-    pill.textContent = `Vorschau: ${sfOcPreviewPct}% \u2022 ${slStr}x`;
-  }
-  document.querySelectorAll('.sf-oc-preset').forEach((b) => {
-    const match = Number(b.dataset.oc) === sfOcPreviewPct;
-    b.classList.toggle('btn-primary', match);
-    b.classList.toggle('btn-secondary', !match);
-  });
-  renderRecipeAccordion();
-}
-
-document.querySelectorAll('.sf-oc-preset').forEach((btn) => {
-  btn.addEventListener('click', () => {
-    sfOcPreviewPct = Math.max(1, Math.min(250, Number(btn.dataset.oc) || 100));
-    updateOverclockPreviewUI();
-  });
-});
-
-document.getElementById('sf-oc-preview-pct').addEventListener('input', (e) => {
-  const val = Number(e.target.value);
-  if (val >= 1 && val <= 250) {
-    sfOcPreviewPct = Math.round(val);
-    updateOverclockPreviewUI();
-  }
-});
-
-document.getElementById('sf-oc-somersloop').addEventListener('change', (e) => {
-  sfOcSomersloop = Number(e.target.value) || 1;
-  updateOverclockPreviewUI();
-});
-
 document.getElementById('sf-enable-all-cats').addEventListener('click', () => {
   for (const m of SF_CATEGORY_META) appSettings.satisfactory.categories[m.key] = true;
   for (const [id, ov] of Object.entries(appSettings.satisfactory.recipeOverrides || {})) {
     if (ov && typeof ov.enabled === 'boolean') {
       delete ov.enabled;
-      if (!ov.ratePerMin) delete appSettings.satisfactory.recipeOverrides[id];
+      pruneRecipeOverride(id);
     }
   }
   persistSatisfactorySettings(true);
@@ -1266,7 +1387,7 @@ document.getElementById('sf-disable-all-cats').addEventListener('click', () => {
   for (const [id, ov] of Object.entries(appSettings.satisfactory.recipeOverrides || {})) {
     if (ov && typeof ov.enabled === 'boolean') {
       delete ov.enabled;
-      if (!ov.ratePerMin) delete appSettings.satisfactory.recipeOverrides[id];
+      pruneRecipeOverride(id);
     }
   }
   persistSatisfactorySettings(true);
