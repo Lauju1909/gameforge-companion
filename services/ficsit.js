@@ -22,6 +22,11 @@ const RECOMMENDED_MODS = [
     ref: 'EasyCheat',
     name: 'EasyCheat',
     desc: 'In-Game Cheat-Menue, Item-Spawner & God-Mode'
+  },
+  {
+    ref: 'ViewThroughCollectibles',
+    name: 'View-through Collectibles (Karten-Radar)',
+    desc: 'Zeigt Somersloops, Mercer-Sphaeren, Kraftschnecken & Absturzstellen (Festplatten) auf der Karte, dem Kompass und durch Waende an'
   }
 ];
 
@@ -261,13 +266,22 @@ async function getStatus(userDataDir, installDir = null) {
   const binPath = getBinPath(userDataDir);
   const existing = installDir ? findExistingInstallation(installDir) : null;
   const prof = listProfiles();
+  const activeProfile = existing?.profile || prof.selectedProfile || 'Default';
+  const profilesData = readJsonSafe(path.join(getFicsitConfigDir(), 'profiles.json'));
+  const profileMods = profilesData?.profiles?.[activeProfile]?.mods || {};
+  const vanillaMode = Boolean(existing?.vanilla);
+  const collectiblesInProfile = Boolean(profileMods.ViewThroughCollectibles?.enabled);
+  const collectiblesFolder = Boolean(
+    installDir && fs.existsSync(path.join(installDir, 'FactoryGame', 'Mods', 'ViewThroughCollectibles'))
+  );
   return {
     cliInstalled: fs.existsSync(binPath),
     binPath,
     registeredInFicsit: Boolean(existing),
-    activeProfile: existing?.profile || prof.selectedProfile || 'Default',
+    activeProfile,
     profiles: prof.profiles,
-    vanillaMode: Boolean(existing?.vanilla),
+    vanillaMode,
+    collectiblesMapActive: !vanillaMode && (collectiblesInProfile || collectiblesFolder),
     recommendedMods: RECOMMENDED_MODS
   };
 }
@@ -402,6 +416,78 @@ async function setVanillaMode(userDataDir, installDir, vanilla = true, emit = ()
   return { vanilla, success: true };
 }
 
+async function toggleSingleMod(
+  userDataDir,
+  modRef,
+  enabled = true,
+  installDir = null,
+  emit = () => {},
+  requestedProfile = null
+) {
+  if (!installDir || !fs.existsSync(installDir)) {
+    throw new Error(
+      'Satisfactory-Installationsordner wurde noch nicht gefunden. Bitte waehle oben ueber "Satisfactory-Ordner waehlen" deinen Spiel-Ordner aus.'
+    );
+  }
+  const cleanRef = String(modRef || '').trim();
+  if (!cleanRef) throw new Error('Kein Mod-Name angegeben.');
+
+  const logs = [];
+  const push = (payload) => {
+    if (payload.log) logs.push(payload.log);
+    emit(payload);
+  };
+
+  const binPath = await ensureCli(userDataDir, push);
+  let existing = findExistingInstallation(installDir);
+  const activeProfile = String(requestedProfile || existing?.profile || listProfiles().selectedProfile || 'Default').trim();
+
+  if (!existing) {
+    push({
+      percent: 40,
+      step: 'Registriere Satisfactory-Installationsordner...',
+      log: `[Install] Registriere "${installDir}" mit Profil "${activeProfile}"`
+    });
+    await runCliStreaming(binPath, ['installation', 'add', installDir, activeProfile], (line) => {
+      push({ percent: 46, step: 'Satisfactory-Ordner registriert.', log: line });
+    });
+    existing = findExistingInstallation(installDir);
+  }
+
+  if (enabled && existing && existing.vanilla) {
+    push({ percent: 52, step: 'Aktiviere Mod-Modus (Vanilla aus)...', log: '[Mod-Modus] set-vanilla --off' });
+    await runCliStreaming(binPath, ['installation', 'set-vanilla', installDir, '--off'], (line) => {
+      push({ percent: 56, step: 'Mod-Modus aktiviert.', log: line });
+    });
+  }
+
+  push({
+    percent: 64,
+    step: enabled
+      ? `Aktiviere "${cleanRef}" im Profil "${activeProfile}"...`
+      : `Deaktiviere "${cleanRef}" im Profil "${activeProfile}"...`,
+    log: `[Profil] ${cleanRef} -> ${enabled ? 'AN' : 'AUS'} (${activeProfile})`
+  });
+  updateFicsitProfile([cleanRef], activeProfile, enabled);
+
+  push({
+    percent: 76,
+    step: enabled ? `Lade & installiere ${cleanRef} von ficsit.app...` : `Entferne ${cleanRef} sauber...`,
+    log: '[Apply] Starte ficsit apply...'
+  });
+  await runCliStreaming(binPath, ['apply'], (line) => {
+    push({ percent: 90, step: 'Aktualisiere Mods in FactoryGame\\Mods...', log: line });
+  });
+
+  push({
+    percent: 100,
+    step: enabled ? `${cleanRef} ist jetzt aktiv!` : `${cleanRef} wurde sauber deaktiviert!`,
+    log: `[OK] ${cleanRef} -> ${enabled ? 'aktiv' : 'aus'}`
+  });
+
+  return { success: true, modRef: cleanRef, enabled, profile: activeProfile, logs };
+}
+
 module.exports = {
   RECOMMENDED_MODS,
   listProfiles,
@@ -410,5 +496,6 @@ module.exports = {
   getStatus,
   ensureCli,
   installModPack,
+  toggleSingleMod,
   setVanillaMode
 };

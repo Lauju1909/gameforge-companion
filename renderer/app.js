@@ -1009,6 +1009,8 @@ async function loadSatisfactory() {
   document.getElementById('sf-bak-count').textContent = data.backups.length;
 
   const fsStat = data.ficsitStatus || {};
+  const collectiblesEl = document.getElementById('sf-collectiblesMap');
+  if (collectiblesEl) collectiblesEl.checked = Boolean(fsStat.collectiblesMapActive);
   if (fsStat.vanillaMode) {
     document.getElementById('sf-sml-state').textContent = 'Vanilla-Modus (Alle Mods aus)';
   } else if (data.modLoader?.smlInstalled) {
@@ -1186,6 +1188,40 @@ document.querySelectorAll('#sftab-trainer .toggle').forEach((inp) => {
     try {
       await window.api.satisfactory.saveProfile(readSatisfactoryForm());
 
+      // Toggle View-through Collectibles (Somersloops, Mercer Spheres, Slugs, Hard Drives on map)
+      if (inp.id === 'sf-collectiblesMap') {
+        const selectedProfile = document.getElementById('sf-profile-select')?.value || 'Default';
+        inp.disabled = true;
+        startSfProgress(
+          inp.checked
+            ? 'Installiere Karten-Mod (View-through Collectibles)...'
+            : 'Deaktiviere Karten-Mod (View-through Collectibles)...',
+          `[ficsit.app] ViewThroughCollectibles -> ${inp.checked ? 'AN' : 'AUS'}`
+        );
+        try {
+          await window.api.satisfactory.toggleMod({
+            modRef: 'ViewThroughCollectibles',
+            enabled: inp.checked,
+            profileName: selectedProfile
+          });
+          await loadSatisfactory();
+          showToast(
+            inp.checked
+              ? 'Karten-Mod „View-through Collectibles“ aktiviert! (Somersloops, Mercer-Sphaeren, Schnecken & Festplatten beim Spielstart sichtbar)'
+              : 'Karten-Mod „View-through Collectibles“ deaktiviert!',
+            'success'
+          );
+        } catch (err) {
+          inp.checked = !inp.checked;
+          sfProgressStep.textContent = 'Fehler bei der Karten-Mod';
+          sfProgressLog.textContent += `\n[FEHLER] ${err.message || 'Unbekannter Fehler'}`;
+          showToast(err.message || 'Karten-Mod konnte nicht umgeschaltet werden.', 'error');
+        } finally {
+          inp.disabled = false;
+        }
+        return;
+      }
+
       // Toggle own ContentLib machine mod directly on/off when Alt+F5 / sf-infiniteMachines changes
       if (inp.id === 'sf-infiniteMachines') {
         const sf = appSettings.satisfactory;
@@ -1230,7 +1266,7 @@ document.getElementById('sf-setup-all-mods').addEventListener('click', async (e)
     const selectedProfile = document.getElementById('sf-profile-select')?.value || 'Default';
     const sf = appSettings.satisfactory;
     const res = await window.api.satisfactory.installModPack({
-      modRefs: ['ContentLib', 'UtilityMod', 'EasyCheat'],
+      modRefs: ['ContentLib', 'UtilityMod', 'EasyCheat', 'ViewThroughCollectibles'],
       categories: sf.categories,
       mode: sf.mode,
       targetPerMin: sf.targetRatePerMin,

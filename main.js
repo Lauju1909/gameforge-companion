@@ -666,7 +666,9 @@ ipcMain.handle('satisfactory:recipes', () => {
 ipcMain.handle('satisfactory:installModPack', async (_event, payload) => {
   const settings = loadSettings();
   const sfCfg = settings.satisfactory || {};
-  const modRefs = Array.isArray(payload) ? payload : payload?.modRefs || ['ContentLib', 'UtilityMod', 'EasyCheat'];
+  const modRefs = Array.isArray(payload)
+    ? payload
+    : payload?.modRefs || ['ContentLib', 'UtilityMod', 'EasyCheat', 'ViewThroughCollectibles'];
   const categories = Array.isArray(payload) ? sfCfg.categories : payload?.categories || sfCfg.categories;
   const profileName = Array.isArray(payload) ? null : payload?.profileName || null;
   const mode = Array.isArray(payload) ? sfCfg.mode : payload?.mode || sfCfg.mode || 'rate';
@@ -702,6 +704,23 @@ ipcMain.handle('satisfactory:installModPack', async (_event, payload) => {
   });
 
   return { ...res, ownModDeploy: deploy };
+});
+
+ipcMain.handle('satisfactory:toggleMod', async (_event, payload = {}) => {
+  const modRef = String(payload?.modRef || '').trim();
+  if (!modRef) throw new Error('Kein Mod-Name angegeben.');
+  const enabled = Boolean(payload?.enabled);
+  const profileName = payload?.profileName || null;
+  const detected = getDetectedGames();
+  const installDir = detected.satisfactory.install.installDir;
+  const emit = (p) => {
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.webContents.send('satisfactory:installProgress', p);
+    }
+  };
+  const res = await ficsit.toggleSingleMod(app.getPath('userData'), modRef, enabled, installDir, emit, profileName);
+  diagnostics.recordAction('satisfactory:toggleMod', { modRef, enabled }, { success: res.success, profile: res.profile });
+  return res;
 });
 
 ipcMain.handle('satisfactory:toggleOwnMod', (_event, payload = {}) => {
