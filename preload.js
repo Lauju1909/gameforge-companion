@@ -52,6 +52,7 @@ contextBridge.exposeInMainWorld('api', {
     sendCommand: (text) => ipcRenderer.invoke('satisfactory:sendCommand', text),
     ficsitStatus: () => ipcRenderer.invoke('satisfactory:ficsitStatus'),
     installModPack: (payload) => ipcRenderer.invoke('satisfactory:installModPack', payload),
+    toggleMod: (payload) => ipcRenderer.invoke('satisfactory:toggleMod', payload),
     toggleOwnMod: (payload) => ipcRenderer.invoke('satisfactory:toggleOwnMod', payload),
     toggleFreeHub: (enabled) => ipcRenderer.invoke('satisfactory:toggleFreeHub', enabled),
     toggleFreeBuilding: (enabled) => ipcRenderer.invoke('satisfactory:toggleFreeBuilding', enabled),
