@@ -1,0 +1,50 @@
+[
+  {
+    "version": "3.13.0",
+    "date": "2026-12-05",
+    "title": "Automatisches Changelog nach jedem Update",
+    "changes": [
+      "Nach jedem App-Update oeffnet sich automatisch ein „Was ist neu?“-Fenster mit allen Aenderungen der neuen Version.",
+      "Neuer Button „Was ist neu? (Changelog)“ links in der Seitenleiste, um alle bisherigen Aenderungen jederzeit wieder anzuschauen.",
+      "Automatische Pruefung im Build-System stellt sicher, dass das Changelog bei jedem neuen Update immer aktuell bleibt."
+    ]
+  },
+  {
+    "version": "3.12.0",
+    "date": "2026-12-05",
+    "title": "Hoehlen-Scanner, SCIM-Weltkarte & klare AN/AUS-Anzeigen",
+    "changes": [
+      "Neue Mod „Pioneer Cave Survey“ als 1-Klick-Schalter eingebaut: Fuegt ca. 150 Hoehleneingaenge zum Objekt-Scanner hinzu.",
+      "Neuer Schnell-Button „Hoehlen-Karte oeffnen“ (SCIM Interactive Map) – jederzeit nutzbar, auch waehrend Satisfactory laeuft.",
+      "Deutliche AN/AUS-Badges (gruen/grau) und klare Beschreibung bei jeder Funktion, wann sie umschaltbar ist (Live im Spiel vs. Vor Spielstart)."
+    ]
+  },
+  {
+    "version": "3.11.0",
+    "date": "2026-12-05",
+    "title": "Somersloops, Mercer-Sphaeren, Schnecken & Festplatten auf der Karte",
+    "changes": [
+      "Neue ficsit.app-Mod „View-through Collectibles“ eingebaut – per eigenem 1-Klick-Schalter ein- und ausschaltbar.",
+      "Zeigt Somersloops, Mercer-Sphaeren, Kraftschnecken & Absturzstellen (Festplatten) auf der Karte, dem Kompass und durch Waende an."
+    ]
+  },
+  {
+    "version": "3.10.0",
+    "date": "2026-12-04",
+    "title": "Uebertaktung pro Rezept & Giesserei-Fix",
+    "changes": [
+      "Fehler behoben, durch den sich die Kategorie „Schmelzofen & Giesserei“ nicht aufklappen liess.",
+      "Uebertaktung (1% bis 250%, Kraftschnecken) und Somersloops (passende Slot-Anzahl je Maschine) jetzt direkt bei jedem einzelnen Rezept einstellbar – inkl. Stromverbrauch in MW.",
+      "Offizielle deutsche Maschinennamen aus Satisfactory uebernommen (Fabrikator, Manufaktor, Giesserei, Umfuellanlage, Quantenkodierer)."
+    ]
+  },
+  {
+    "version": "3.8.2",
+    "date": "2026-12-03",
+    "title": "Live-gepruefte Satisfactory ContentLib-Patches (0 Fehler)",
+    "changes": [
+      "Alle 291 Maschinen-Rezepte, 549 kostenlosen Bau-Rezepte und 341 HUB/MAM-Freischaltungen laden zu 100% fehlerfrei in Satisfactory.",
+      "Automatische Migration alter Meta-Dateien aus dem ContentLib-Ordner beim Start."
+    ]
+  }
+]

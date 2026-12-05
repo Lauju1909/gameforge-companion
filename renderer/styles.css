@@ -1541,3 +1541,62 @@ body.high-contrast .toggle:checked::after {
   font-size: 11.5px;
   color: #34d399;
 }
+
+
+/* ==================== CHANGELOG MODAL ==================== */
+.changelog-modal-card {
+  max-width: 600px;
+}
+
+.changelog-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-height: 380px;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
+.changelog-entry {
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid var(--border);
+}
+
+.changelog-entry.is-current {
+  background: rgba(99, 102, 241, 0.12);
+  border-color: rgba(99, 102, 241, 0.55);
+}
+
+.changelog-ver-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+  flex-wrap: wrap;
+}
+
+.changelog-ver-title {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--text-main);
+}
+
+.changelog-date {
+  font-size: 11.5px;
+  color: var(--text-muted);
+}
+
+.changelog-items {
+  margin: 0 0 0 18px;
+  padding: 0;
+  font-size: 12.5px;
+  color: #e2e8f0;
+  line-height: 1.5;
+}
+
+.changelog-items li {
+  margin-bottom: 3px;
+}

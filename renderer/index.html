@@ -86,6 +86,7 @@
           <div class="updater-status" id="updater-status">Direkt-Updater bereit (ohne Git)</div>
           <button id="btn-check-update" class="btn btn-secondary btn-sm btn-full">Nach Updates suchen</button>
           <button id="btn-apply-update" class="btn btn-primary btn-sm btn-full" style="display:none;">Neue .exe laden &amp; starten</button>
+          <button id="btn-changelog" class="btn btn-ghost btn-sm btn-full">Was ist neu? (Changelog)</button>
         </div>
         <button id="btn-create-shortcut" class="btn btn-secondary btn-sm btn-full">Desktop-Verknuepfung erstellen</button>
         <button id="btn-test-overlay" class="btn btn-ghost btn-sm btn-full">Spiel-Nachricht testen</button>
@@ -850,6 +851,25 @@
         <button id="bug-btn-send-gh" class="btn btn-secondary">Auf GitHub melden</button>
         <button id="bug-btn-save-only" class="btn btn-secondary">Als Datei speichern</button>
         <button id="bug-btn-cancel" class="btn btn-ghost">Abbrechen</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Accessible Changelog Modal (auto-opens after every update) -->
+  <div id="changelog-modal-backdrop" class="modal-backdrop" style="display:none;" role="presentation">
+    <div id="changelog-modal" class="modal-card changelog-modal-card" role="dialog" aria-modal="true" aria-labelledby="changelog-modal-title">
+      <div class="modal-header">
+        <div class="modal-icon" aria-hidden="true">&#10024;</div>
+        <div>
+          <h2 id="changelog-modal-title">Was ist neu?</h2>
+          <div class="modal-versions" id="changelog-modal-subtitle">Alle Aenderungen &amp; Verbesserungen im Ueberblick</div>
+        </div>
+      </div>
+
+      <div id="changelog-modal-body" class="changelog-list"></div>
+
+      <div class="modal-actions">
+        <button id="changelog-btn-close" class="btn btn-primary btn-lg">Verstanden &amp; schliessen</button>
       </div>
     </div>
   </div>
