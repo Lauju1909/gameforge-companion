@@ -129,12 +129,23 @@ function downloadBinary(url, destPath, onProgress = () => {}, redirects = 0) {
 
 let cachedLatest = null;
 
+function getChangelog() {
+  try {
+    const raw = fs.readFileSync(path.join(APP_ROOT, 'changelog.json'), 'utf8');
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
 async function getRepoInfo() {
   const version = getLocalVersion();
   return {
     configured: true,
     mode: 'standalone-https',
-    version
+    version,
+    changelog: getChangelog()
   };
 }
 

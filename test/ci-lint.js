@@ -88,6 +88,20 @@ function runCiChecks() {
     ]
   };
   assert.ok(sfMod.MOD_VERSION, 'MOD_VERSION should be exported');
+
+  console.log('=== CI Guardrail 4: Changelog Always Up-To-Date With package.json Version ===');
+  const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
+  const changelog = JSON.parse(fs.readFileSync(path.join(root, 'changelog.json'), 'utf8'));
+  assert.ok(Array.isArray(changelog) && changelog.length > 0, 'changelog.json must contain entries');
+  assert.strictEqual(
+    changelog[0].version,
+    pkg.version,
+    `changelog.json top entry (${changelog[0].version}) MUST match package.json version (${pkg.version})!`
+  );
+  assert.ok(Array.isArray(changelog[0].changes) && changelog[0].changes.length > 0, 'Top changelog entry must list changes');
+  assert.ok(pkg.build.files.includes('changelog.json'), 'package.json build.files must bundle changelog.json');
+  console.log(`PASS: changelog.json is up-to-date for v${pkg.version} (${changelog[0].changes.length} items).`);
+
   console.log('PASS: All CI Guardrails passed 100%!');
 }
 

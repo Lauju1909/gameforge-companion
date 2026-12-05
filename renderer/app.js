@@ -1992,9 +1992,82 @@ document.addEventListener('keydown', (e) => {
   }
 });
 
+let cachedChangelog = [];
+let currentAppVersion = '';
+
+function openChangelogModal(isAfterUpdate = false) {
+  const backdrop = document.getElementById('changelog-modal-backdrop');
+  const titleEl = document.getElementById('changelog-modal-title');
+  const subEl = document.getElementById('changelog-modal-subtitle');
+  const bodyEl = document.getElementById('changelog-modal-body');
+  if (!backdrop || !bodyEl) return;
+
+  if (titleEl) {
+    titleEl.textContent = isAfterUpdate
+      ? `Update erfolgreich! Neu in v${currentAppVersion}`
+      : `Was ist neu? (Aktuell: v${currentAppVersion || '?'})`;
+  }
+  if (subEl) {
+    subEl.textContent = isAfterUpdate
+      ? 'Hier sind alle neuen Funktionen & Fehlerbehebungen dieses Updates:'
+      : 'Alle Aenderungen & bisherigen Updates im Ueberblick:';
+  }
+
+  bodyEl.innerHTML = '';
+  if (!cachedChangelog.length) {
+    bodyEl.innerHTML = '<div class="empty-state">Keine Changelog-Eintraege gefunden.</div>';
+  } else {
+    for (const entry of cachedChangelog) {
+      const isCur = entry.version === currentAppVersion;
+      const card = document.createElement('div');
+      card.className = `changelog-entry${isCur ? ' is-current' : ''}`;
+      const itemsHtml = (entry.changes || []).map((c) => `<li>${c}</li>`).join('');
+      card.innerHTML = `
+        <div class="changelog-ver-row">
+          <div class="changelog-ver-title">
+            v${entry.version} &ndash; ${entry.title || 'Update'}
+            ${isCur ? '<span class="badge-on">NEU</span>' : ''}
+          </div>
+          <span class="changelog-date">${entry.date || ''}</span>
+        </div>
+        <ul class="changelog-items">${itemsHtml}</ul>
+      `;
+      bodyEl.appendChild(card);
+    }
+  }
+
+  backdrop.style.display = 'flex';
+  const closeBtn = document.getElementById('changelog-btn-close');
+  if (closeBtn) closeBtn.focus();
+  if (isAfterUpdate && cachedChangelog[0]) {
+    announceForScreenReader(
+      `Update auf Version ${currentAppVersion}: ${cachedChangelog[0].title}. ${(cachedChangelog[0].changes || []).join(' ')}`
+    );
+  }
+}
+
+function closeChangelogModal() {
+  const backdrop = document.getElementById('changelog-modal-backdrop');
+  if (backdrop) backdrop.style.display = 'none';
+  if (currentAppVersion) {
+    localStorage.setItem('gf_last_seen_version', currentAppVersion);
+    if (!appSettings.ui) appSettings.ui = {};
+    appSettings.ui.lastSeenVersion = currentAppVersion;
+    window.api.settings.save({ ui: { lastSeenVersion: currentAppVersion } }).catch(() => {});
+  }
+}
+
+document.getElementById('btn-changelog').addEventListener('click', () => openChangelogModal(false));
+document.getElementById('changelog-btn-close').addEventListener('click', closeChangelogModal);
+document.getElementById('changelog-modal-backdrop').addEventListener('click', (e) => {
+  if (e.target === e.currentTarget) closeChangelogModal();
+});
+
 async function loadUpdaterInfo() {
   try {
     const info = await window.api.updater.info();
+    currentAppVersion = info.version || '';
+    cachedChangelog = Array.isArray(info.changelog) ? info.changelog : [];
     versionPill.textContent = `v${info.version}`;
     const brandTag = document.getElementById('brand-version-tag');
     if (brandTag) brandTag.textContent = `COMPANION v${info.version}`;
@@ -2002,6 +2075,10 @@ async function loadUpdaterInfo() {
     const hasShortcut = await window.api.updater.hasShortcut();
     if (hasShortcut) {
       document.getElementById('btn-create-shortcut').textContent = 'Desktop-Verknuepfung aktualisieren';
+    }
+    const lastSeen = appSettings.ui?.lastSeenVersion || localStorage.getItem('gf_last_seen_version') || '';
+    if (currentAppVersion && lastSeen !== currentAppVersion && cachedChangelog.length > 0) {
+      openChangelogModal(true);
     }
   } catch {
     updaterStatus.textContent = 'Updater bereit';
