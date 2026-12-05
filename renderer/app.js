@@ -1009,8 +1009,17 @@ async function loadSatisfactory() {
   document.getElementById('sf-bak-count').textContent = data.backups.length;
 
   const fsStat = data.ficsitStatus || {};
-  const collectiblesEl = document.getElementById('sf-collectiblesMap');
-  if (collectiblesEl) collectiblesEl.checked = Boolean(fsStat.collectiblesMapActive);
+  const setModStatusBadge = (toggleId, badgeId, isActive) => {
+    const el = document.getElementById(toggleId);
+    if (el) el.checked = Boolean(isActive);
+    const badge = document.getElementById(badgeId);
+    if (badge) {
+      badge.textContent = isActive ? '\u25cf AN (Aktiv)' : '\u25cb AUS';
+      badge.className = isActive ? 'badge-on' : 'badge-off';
+    }
+  };
+  setModStatusBadge('sf-collectiblesMap', 'sf-collectiblesMap-state', fsStat.collectiblesMapActive);
+  setModStatusBadge('sf-caveSurvey', 'sf-caveSurvey-state', fsStat.caveSurveyActive);
   if (fsStat.vanillaMode) {
     document.getElementById('sf-sml-state').textContent = 'Vanilla-Modus (Alle Mods aus)';
   } else if (data.modLoader?.smlInstalled) {
@@ -1188,34 +1197,35 @@ document.querySelectorAll('#sftab-trainer .toggle').forEach((inp) => {
     try {
       await window.api.satisfactory.saveProfile(readSatisfactoryForm());
 
-      // Toggle View-through Collectibles (Somersloops, Mercer Spheres, Slugs, Hard Drives on map)
-      if (inp.id === 'sf-collectiblesMap') {
+      // Toggle ficsit.app exploration mods (ViewThroughCollectibles / PioneerCaveSurvey)
+      if (inp.id === 'sf-collectiblesMap' || inp.id === 'sf-caveSurvey') {
+        const isCave = inp.id === 'sf-caveSurvey';
+        const modRef = isCave ? 'PioneerCaveSurvey' : 'ViewThroughCollectibles';
+        const modLabel = isCave ? 'Hoehlen-Scanner (Pioneer Cave Survey)' : 'Karten-Mod (View-through Collectibles)';
         const selectedProfile = document.getElementById('sf-profile-select')?.value || 'Default';
         inp.disabled = true;
         startSfProgress(
-          inp.checked
-            ? 'Installiere Karten-Mod (View-through Collectibles)...'
-            : 'Deaktiviere Karten-Mod (View-through Collectibles)...',
-          `[ficsit.app] ViewThroughCollectibles -> ${inp.checked ? 'AN' : 'AUS'}`
+          inp.checked ? `Installiere ${modLabel}...` : `Deaktiviere ${modLabel}...`,
+          `[ficsit.app] ${modRef} -> ${inp.checked ? 'AN' : 'AUS'}`
         );
         try {
           await window.api.satisfactory.toggleMod({
-            modRef: 'ViewThroughCollectibles',
+            modRef,
             enabled: inp.checked,
             profileName: selectedProfile
           });
           await loadSatisfactory();
           showToast(
             inp.checked
-              ? 'Karten-Mod „View-through Collectibles“ aktiviert! (Somersloops, Mercer-Sphaeren, Schnecken & Festplatten beim Spielstart sichtbar)'
-              : 'Karten-Mod „View-through Collectibles“ deaktiviert!',
+              ? `${modLabel} ist jetzt AN! (Wirkt ab dem naechsten Spielstart von Satisfactory)`
+              : `${modLabel} ist jetzt AUS! (Ab dem naechsten Spielstart entfernt)`,
             'success'
           );
         } catch (err) {
           inp.checked = !inp.checked;
-          sfProgressStep.textContent = 'Fehler bei der Karten-Mod';
+          sfProgressStep.textContent = `Fehler bei ${modLabel}`;
           sfProgressLog.textContent += `\n[FEHLER] ${err.message || 'Unbekannter Fehler'}`;
-          showToast(err.message || 'Karten-Mod konnte nicht umgeschaltet werden.', 'error');
+          showToast(err.message || `${modLabel} konnte nicht umgeschaltet werden.`, 'error');
         } finally {
           inp.disabled = false;
         }
@@ -1253,6 +1263,11 @@ document.querySelectorAll('#sftab-trainer .toggle').forEach((inp) => {
   });
 });
 
+document.getElementById('sf-open-scim-map').addEventListener('click', () => {
+  window.api.games.openUrl('https://satisfactory-calculator.com/en/interactive-map');
+  showToast('SCIM Hoehlen-Karte im Browser geoeffnet (rechts unter Map Options „Caves“ aktivieren)!', 'info');
+});
+
 document.getElementById('sf-setup-all-mods').addEventListener('click', async (e) => {
   const btn = e.currentTarget;
   btn.disabled = true;
@@ -1266,7 +1281,7 @@ document.getElementById('sf-setup-all-mods').addEventListener('click', async (e)
     const selectedProfile = document.getElementById('sf-profile-select')?.value || 'Default';
     const sf = appSettings.satisfactory;
     const res = await window.api.satisfactory.installModPack({
-      modRefs: ['ContentLib', 'UtilityMod', 'EasyCheat', 'ViewThroughCollectibles'],
+      modRefs: ['ContentLib', 'UtilityMod', 'EasyCheat', 'ViewThroughCollectibles', 'PioneerCaveSurvey'],
       categories: sf.categories,
       mode: sf.mode,
       targetPerMin: sf.targetRatePerMin,

@@ -181,8 +181,8 @@
             </div>
 
             <div class="timing-legend">
-              <span class="badge-live">&#9679; Live im Spiel</span> Funktioniert sofort waehrend Satisfactory laeuft (per Schalter oder Taste) &nbsp;&bull;&nbsp;
-              <span class="badge-startup">&#9679; Beim Spielstart</span> Gilt ab dem naechsten Spielstart von Satisfactory
+              <span class="badge-live">&#9679; Live im Spiel</span> Kannst du jederzeit umschalten, <strong>waehrend Satisfactory laeuft</strong> &nbsp;&bull;&nbsp;
+              <span class="badge-startup">&#9679; Vor Spielstart</span> Schaltest du <strong>vor dem Spielstart</strong> ein oder aus (falls das Spiel schon laeuft, kurz neu starten)
             </div>
 
             <div class="trainer-grid-2">
@@ -256,12 +256,54 @@
                 <div class="trainer-meta">
                   <span class="hotkey">Karte</span>
                   <div>
-                    <div class="trainer-name">Somersloops, Mercer-Sphaeren, Schnecken &amp; Festplatten auf Karte <span class="badge-startup">Beim Spielstart</span></div>
-                    <div class="trainer-desc">Installiert/aktiviert die ficsit.app-Mod „View-through Collectibles“ (zeigt alle Sammel-Items auf Karte, Kompass &amp; durch Waende – im Spiel unter Mod-Einstellungen „Show on Map“ aktivierbar)</div>
+                    <div class="trainer-name">
+                      Somersloops, Mercer-Sphaeren, Schnecken &amp; Festplatten auf Karte
+                      <span class="badge-off" id="sf-collectiblesMap-state">&#9675; AUS</span>
+                      <span class="badge-startup">Vor Spielstart</span>
+                    </div>
+                    <div class="trainer-desc">
+                      Mod „View-through Collectibles“ (ficsit.app): Zeigt alle Sammel-Items auf Karte, Kompass &amp; durch Waende.
+                      <strong>Wann umschaltbar:</strong> Vor Spielstart AN/AUS schalten (bei laufendem Spiel danach kurz neu starten). Im Spiel unter <em>ESC &rarr; Optionen &rarr; Mods</em> „Show on Map“ aktivieren.
+                    </div>
                   </div>
                 </div>
-                <input type="checkbox" class="toggle" id="sf-collectiblesMap" />
+                <input type="checkbox" class="toggle" id="sf-collectiblesMap" aria-label="Karten-Mod View-through Collectibles ein- oder ausschalten" />
               </label>
+
+              <label class="trainer-row">
+                <div class="trainer-meta">
+                  <span class="hotkey">Hoehlen</span>
+                  <div>
+                    <div class="trainer-name">
+                      Hoehleneingaenge mit Objekt-Scanner finden
+                      <span class="badge-off" id="sf-caveSurvey-state">&#9675; AUS</span>
+                      <span class="badge-startup">Vor Spielstart</span>
+                    </div>
+                    <div class="trainer-desc">
+                      Mod „Pioneer Cave Survey“ (ficsit.app): Fuegt ca. 150 Hoehleneingaenge zum Objekt-Scanner hinzu (piept immer schneller in der Naehe).
+                      <strong>Wann umschaltbar:</strong> Vor Spielstart AN/AUS schalten. Im Spiel im MAM unter „Caving“ freischalten &amp; Scanner auf „Cave Entrance“ stellen.
+                    </div>
+                  </div>
+                </div>
+                <input type="checkbox" class="toggle" id="sf-caveSurvey" aria-label="Hoehlen-Scanner Mod Pioneer Cave Survey ein- oder ausschalten" />
+              </label>
+            </div>
+
+            <div class="trainer-row" style="margin-top:10px;cursor:default;">
+              <div class="trainer-meta">
+                <span class="hotkey">Web</span>
+                <div>
+                  <div class="trainer-name">
+                    Alle Hoehlen &amp; Hoehleneingaenge direkt auf der Weltkarte (SCIM)
+                    <span class="badge-live">Jederzeit nutzbar</span>
+                  </div>
+                  <div class="trainer-desc">
+                    Oeffnet die interaktive Satisfactory-Weltkarte im Browser (funktioniert <strong>jederzeit ohne Mod &amp; ohne Neustart</strong>, auch waehrend das Spiel laeuft).
+                    Rechts unter <strong>Map Options &rarr; Caves</strong> einschalten &ndash; du kannst auch deinen Spielstand (.sav) reinziehen!
+                  </div>
+                </div>
+              </div>
+              <button type="button" class="btn btn-secondary btn-sm" id="sf-open-scim-map">Hoehlen-Karte oeffnen</button>
             </div>
           </div>
         </div>
@@ -468,8 +510,12 @@
                 <div class="trainer-meta">
                   <span class="hotkey">5</span>
                   <div>
-                    <div class="trainer-name">Somersloops, Mercer-Sphaeren, Schnecken &amp; Festplatten auf der Karte</div>
-                    <div class="trainer-desc">Aktiviere im Tab „1. Cheats &amp; Tasten“ den Schalter fuer <strong>View-through Collectibles</strong> (oder klicke auf „Alle Satisfactory-Mods einrichten“). Im Spiel kannst du unter <em>ESC &rarr; Optionen &rarr; Mods &rarr; View-through Collectibles</em> <strong>„Show on Map“</strong>, Reichweite und Farben fuer Somersloops, Mercer-Sphaeren, Kraftschnecken &amp; Absturzstellen genau anpassen.</div>
+                    <div class="trainer-name">Somersloops, Mercer-Sphaeren, Schnecken, Festplatten &amp; Hoehlen finden</div>
+                    <div class="trainer-desc">
+                      <strong>Karten-Mod (View-through Collectibles):</strong> Vor Spielstart einschalten. Im Spiel unter <em>ESC &rarr; Optionen &rarr; Mods &rarr; View-through Collectibles</em> <strong>„Show on Map“</strong> aktivieren &rarr; Punkte erscheinen auf der Karte (Taste M) &amp; durch Waende.<br />
+                      <strong>Hoehlen-Scanner (Pioneer Cave Survey):</strong> Vor Spielstart einschalten. Im Spiel im MAM unter <em>Caving</em> freischalten &rarr; Objekt-Scanner auf <em>Cave Entrance</em> stellen (piept immer schneller am Hoehleneingang).<br />
+                      <strong>SCIM Hoehlen-Karte (Web):</strong> Jederzeit per Button im Tab 1 oeffnen &rarr; rechts unter <em>Map Options</em> <strong>„Caves“</strong> einschalten, um alle Hoehlen &amp; Eingaenge sofort auf der Weltkarte zu sehen.
+                    </div>
                   </div>
                 </div>
               </div>

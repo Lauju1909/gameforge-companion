@@ -668,7 +668,7 @@ ipcMain.handle('satisfactory:installModPack', async (_event, payload) => {
   const sfCfg = settings.satisfactory || {};
   const modRefs = Array.isArray(payload)
     ? payload
-    : payload?.modRefs || ['ContentLib', 'UtilityMod', 'EasyCheat', 'ViewThroughCollectibles'];
+    : payload?.modRefs || ['ContentLib', 'UtilityMod', 'EasyCheat', 'ViewThroughCollectibles', 'PioneerCaveSurvey'];
   const categories = Array.isArray(payload) ? sfCfg.categories : payload?.categories || sfCfg.categories;
   const profileName = Array.isArray(payload) ? null : payload?.profileName || null;
   const mode = Array.isArray(payload) ? sfCfg.mode : payload?.mode || sfCfg.mode || 'rate';
