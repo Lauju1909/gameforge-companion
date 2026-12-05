@@ -27,6 +27,11 @@ const RECOMMENDED_MODS = [
     ref: 'ViewThroughCollectibles',
     name: 'View-through Collectibles (Karten-Radar)',
     desc: 'Zeigt Somersloops, Mercer-Sphaeren, Kraftschnecken & Absturzstellen (Festplatten) auf der Karte, dem Kompass und durch Waende an'
+  },
+  {
+    ref: 'PioneerCaveSurvey',
+    name: 'Pioneer Cave Survey (Hoehlen-Scanner)',
+    desc: 'Fuegt ca. 150 Hoehleneingaenge zum Objekt-Scanner hinzu (piept immer schneller in der Naehe eines Eingangs)'
   }
 ];
 
@@ -274,6 +279,10 @@ async function getStatus(userDataDir, installDir = null) {
   const collectiblesFolder = Boolean(
     installDir && fs.existsSync(path.join(installDir, 'FactoryGame', 'Mods', 'ViewThroughCollectibles'))
   );
+  const caveInProfile = Boolean(profileMods.PioneerCaveSurvey?.enabled);
+  const caveFolder = Boolean(
+    installDir && fs.existsSync(path.join(installDir, 'FactoryGame', 'Mods', 'PioneerCaveSurvey'))
+  );
   return {
     cliInstalled: fs.existsSync(binPath),
     binPath,
@@ -282,6 +291,7 @@ async function getStatus(userDataDir, installDir = null) {
     profiles: prof.profiles,
     vanillaMode,
     collectiblesMapActive: !vanillaMode && (collectiblesInProfile || collectiblesFolder),
+    caveSurveyActive: !vanillaMode && (caveInProfile || caveFolder),
     recommendedMods: RECOMMENDED_MODS
   };
 }
