@@ -1,5 +1,15 @@
 [
   {
+    "version": "3.14.0",
+    "date": "2026-12-05",
+    "title": "Karten-Klick-Teleport & Schnecken-Teleporter (F9)",
+    "changes": [
+      "Neuer 1-Klick-Schalter „Karten-Klick-Teleport (Map Teleport)“: Karte (M) oeffnen und mit Shift + Linksklick auf eine aufgedeckte Stelle klicken, um sicher dorthin zu teleportieren.",
+      "Neuer 1-Klick-Schalter „Schnecken-, Somersloop- & Hoehlen-Teleporter (GamesOMG Teleport)“: Im Spiel F9 druecken, Schnecke/Somersloop/Festplatte anklicken und sofort exakt daneben stehen (auch in Hoehlen, mit F10 wieder zurueck).",
+      "Beide Mods lassen sich jederzeit vor Spielstart sauber AN/AUS schalten und sind komplett Vanilla-kompatibel."
+    ]
+  },
+  {
     "version": "3.13.0",
     "date": "2026-12-05",
     "title": "Automatisches Changelog nach jedem Update",

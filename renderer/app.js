@@ -1020,6 +1020,8 @@ async function loadSatisfactory() {
   };
   setModStatusBadge('sf-collectiblesMap', 'sf-collectiblesMap-state', fsStat.collectiblesMapActive);
   setModStatusBadge('sf-caveSurvey', 'sf-caveSurvey-state', fsStat.caveSurveyActive);
+  setModStatusBadge('sf-mapTeleport', 'sf-mapTeleport-state', fsStat.mapTeleportActive);
+  setModStatusBadge('sf-itemTeleport', 'sf-itemTeleport-state', fsStat.itemTeleportActive);
   if (fsStat.vanillaMode) {
     document.getElementById('sf-sml-state').textContent = 'Vanilla-Modus (Alle Mods aus)';
   } else if (data.modLoader?.smlInstalled) {
@@ -1197,11 +1199,27 @@ document.querySelectorAll('#sftab-trainer .toggle').forEach((inp) => {
     try {
       await window.api.satisfactory.saveProfile(readSatisfactoryForm());
 
-      // Toggle ficsit.app exploration mods (ViewThroughCollectibles / PioneerCaveSurvey)
-      if (inp.id === 'sf-collectiblesMap' || inp.id === 'sf-caveSurvey') {
-        const isCave = inp.id === 'sf-caveSurvey';
-        const modRef = isCave ? 'PioneerCaveSurvey' : 'ViewThroughCollectibles';
-        const modLabel = isCave ? 'Hoehlen-Scanner (Pioneer Cave Survey)' : 'Karten-Mod (View-through Collectibles)';
+      // Toggle ficsit.app exploration & teleport mods
+      const FICSIT_TOGGLE_MODS = {
+        'sf-collectiblesMap': {
+          modRef: 'ViewThroughCollectibles',
+          label: 'Karten-Mod (View-through Collectibles)'
+        },
+        'sf-caveSurvey': {
+          modRef: 'PioneerCaveSurvey',
+          label: 'Hoehlen-Scanner (Pioneer Cave Survey)'
+        },
+        'sf-mapTeleport': {
+          modRef: 'MapTeleport',
+          label: 'Karten-Klick-Teleport (Map Teleport)'
+        },
+        'sf-itemTeleport': {
+          modRef: 'GamesOMGTeleport',
+          label: 'Schnecken-Teleporter (GamesOMG Teleport)'
+        }
+      };
+      if (FICSIT_TOGGLE_MODS[inp.id]) {
+        const { modRef, label: modLabel } = FICSIT_TOGGLE_MODS[inp.id];
         const selectedProfile = document.getElementById('sf-profile-select')?.value || 'Default';
         inp.disabled = true;
         startSfProgress(
@@ -1281,7 +1299,7 @@ document.getElementById('sf-setup-all-mods').addEventListener('click', async (e)
     const selectedProfile = document.getElementById('sf-profile-select')?.value || 'Default';
     const sf = appSettings.satisfactory;
     const res = await window.api.satisfactory.installModPack({
-      modRefs: ['ContentLib', 'UtilityMod', 'EasyCheat', 'ViewThroughCollectibles', 'PioneerCaveSurvey'],
+      modRefs: ['ContentLib', 'UtilityMod', 'EasyCheat', 'ViewThroughCollectibles', 'PioneerCaveSurvey', 'MapTeleport', 'GamesOMGTeleport'],
       categories: sf.categories,
       mode: sf.mode,
       targetPerMin: sf.targetRatePerMin,

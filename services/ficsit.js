@@ -32,6 +32,16 @@ const RECOMMENDED_MODS = [
     ref: 'PioneerCaveSurvey',
     name: 'Pioneer Cave Survey (Hoehlen-Scanner)',
     desc: 'Fuegt ca. 150 Hoehleneingaenge zum Objekt-Scanner hinzu (piept immer schneller in der Naehe eines Eingangs)'
+  },
+  {
+    ref: 'MapTeleport',
+    name: 'Map Teleport (Karten-Klick-Teleport)',
+    desc: 'Karte (M) oeffnen und mit Shift + Linksklick (oder Strg + Klick) auf eine aufgedeckte Stelle teleportieren'
+  },
+  {
+    ref: 'GamesOMGTeleport',
+    name: 'Schnecken- & Fundort-Teleporter (F9)',
+    desc: 'Druecke F9 fuer jede Schnecke, Somersloop, Mercer-Sphaere & Festplatte – anklicken und exakt daneben stehen (F10 = zurueck)'
   }
 ];
 
@@ -283,6 +293,14 @@ async function getStatus(userDataDir, installDir = null) {
   const caveFolder = Boolean(
     installDir && fs.existsSync(path.join(installDir, 'FactoryGame', 'Mods', 'PioneerCaveSurvey'))
   );
+  const mapTpInProfile = Boolean(profileMods.MapTeleport?.enabled);
+  const mapTpFolder = Boolean(
+    installDir && fs.existsSync(path.join(installDir, 'FactoryGame', 'Mods', 'MapTeleport'))
+  );
+  const itemTpInProfile = Boolean(profileMods.GamesOMGTeleport?.enabled);
+  const itemTpFolder = Boolean(
+    installDir && fs.existsSync(path.join(installDir, 'FactoryGame', 'Mods', 'GamesOMGTeleport'))
+  );
   return {
     cliInstalled: fs.existsSync(binPath),
     binPath,
@@ -292,6 +310,8 @@ async function getStatus(userDataDir, installDir = null) {
     vanillaMode,
     collectiblesMapActive: !vanillaMode && (collectiblesInProfile || collectiblesFolder),
     caveSurveyActive: !vanillaMode && (caveInProfile || caveFolder),
+    mapTeleportActive: !vanillaMode && (mapTpInProfile || mapTpFolder),
+    itemTeleportActive: !vanillaMode && (itemTpInProfile || itemTpFolder),
     recommendedMods: RECOMMENDED_MODS
   };
 }
