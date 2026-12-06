@@ -42,6 +42,26 @@ const RECOMMENDED_MODS = [
     ref: 'GamesOMGTeleport',
     name: 'Schnecken- & Fundort-Teleporter (F9)',
     desc: 'Druecke F9 fuer jede Schnecke, Somersloop, Mercer-Sphaere & Festplatte – anklicken und exakt daneben stehen (F10 = zurueck)'
+  },
+  {
+    ref: 'ShortenHardDriveResearch',
+    name: 'Festplatten-Forschung verkuerzen',
+    desc: 'Verkuerzt die Festplatten-Analyse in der MAM (z. B. auf wenige Sekunden statt 10 Minuten)'
+  },
+  {
+    ref: 'FlexSplines',
+    name: 'Laengere Baender & Rohre (Flex Splines)',
+    desc: 'Erlaubt deutlich laengere und flexiblere Foerderbaender, Rohre, Gleise, Stromleitungen & Hypertubes'
+  },
+  {
+    ref: 'AutoSort',
+    name: 'Inventar automatisch sortieren (Auto-Sort)',
+    desc: 'Sortiert dein Inventar automatisch jedes Mal sauber, wenn du es oeffnest'
+  },
+  {
+    ref: 'Togglepack',
+    name: 'Jetpack & Hoverpack per Taste wechseln',
+    desc: 'Wechselt mit nur einer Taste sofort zwischen Jetpack und Hoverpack hin und her'
   }
 ];
 
@@ -285,22 +305,14 @@ async function getStatus(userDataDir, installDir = null) {
   const profilesData = readJsonSafe(path.join(getFicsitConfigDir(), 'profiles.json'));
   const profileMods = profilesData?.profiles?.[activeProfile]?.mods || {};
   const vanillaMode = Boolean(existing?.vanilla);
-  const collectiblesInProfile = Boolean(profileMods.ViewThroughCollectibles?.enabled);
-  const collectiblesFolder = Boolean(
-    installDir && fs.existsSync(path.join(installDir, 'FactoryGame', 'Mods', 'ViewThroughCollectibles'))
-  );
-  const caveInProfile = Boolean(profileMods.PioneerCaveSurvey?.enabled);
-  const caveFolder = Boolean(
-    installDir && fs.existsSync(path.join(installDir, 'FactoryGame', 'Mods', 'PioneerCaveSurvey'))
-  );
-  const mapTpInProfile = Boolean(profileMods.MapTeleport?.enabled);
-  const mapTpFolder = Boolean(
-    installDir && fs.existsSync(path.join(installDir, 'FactoryGame', 'Mods', 'MapTeleport'))
-  );
-  const itemTpInProfile = Boolean(profileMods.GamesOMGTeleport?.enabled);
-  const itemTpFolder = Boolean(
-    installDir && fs.existsSync(path.join(installDir, 'FactoryGame', 'Mods', 'GamesOMGTeleport'))
-  );
+  const isModActive = (modRef) => {
+    if (vanillaMode) return false;
+    const inProfile = Boolean(profileMods[modRef]?.enabled);
+    const inFolder = Boolean(
+      installDir && fs.existsSync(path.join(installDir, 'FactoryGame', 'Mods', modRef))
+    );
+    return inProfile || inFolder;
+  };
   return {
     cliInstalled: fs.existsSync(binPath),
     binPath,
@@ -308,10 +320,14 @@ async function getStatus(userDataDir, installDir = null) {
     activeProfile,
     profiles: prof.profiles,
     vanillaMode,
-    collectiblesMapActive: !vanillaMode && (collectiblesInProfile || collectiblesFolder),
-    caveSurveyActive: !vanillaMode && (caveInProfile || caveFolder),
-    mapTeleportActive: !vanillaMode && (mapTpInProfile || mapTpFolder),
-    itemTeleportActive: !vanillaMode && (itemTpInProfile || itemTpFolder),
+    collectiblesMapActive: isModActive('ViewThroughCollectibles'),
+    caveSurveyActive: isModActive('PioneerCaveSurvey'),
+    mapTeleportActive: isModActive('MapTeleport'),
+    itemTeleportActive: isModActive('GamesOMGTeleport'),
+    shortHardDriveActive: isModActive('ShortenHardDriveResearch'),
+    flexSplinesActive: isModActive('FlexSplines'),
+    autoSortActive: isModActive('AutoSort'),
+    togglepackActive: isModActive('Togglepack'),
     recommendedMods: RECOMMENDED_MODS
   };
 }
