@@ -1,5 +1,16 @@
 [
   {
+    "version": "3.15.0",
+    "date": "2026-12-06",
+    "title": "Karte aufdecken (!clearfow), kurze Festplatten, laengere Baender, AutoSort & Togglepack",
+    "changes": [
+      "Neuer Live-Button „Karte komplett aufdecken (!clearfow)“: Deckt den gesamten Nebel auf der Weltkarte auf, damit du ueberall mit dem Karten-Klick-Teleport hinspringen kannst.",
+      "Neuer 1-Klick-Schalter „Festplatten-Forschung verkuerzen“ (Shorter Hard Drive Research): Verkuerzt die 10-Minuten-Analyse in der MAM.",
+      "Neuer 1-Klick-Schalter „Laengere Baender & Rohre“ (Flex Splines): Deutlich laengere Foerderbaender, Rohre, Gleise & Stromleitungen am Stueck.",
+      "Neuer 1-Klick-Schalter „Inventar automatisch sortieren“ (AutoSort) sowie „Jetpack & Hoverpack mit 1 Taste wechseln“ (Togglepack)."
+    ]
+  },
+  {
     "version": "3.14.0",
     "date": "2026-12-05",
     "title": "Karten-Klick-Teleport & Schnecken-Teleporter (F9)",

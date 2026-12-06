@@ -1022,6 +1022,10 @@ async function loadSatisfactory() {
   setModStatusBadge('sf-caveSurvey', 'sf-caveSurvey-state', fsStat.caveSurveyActive);
   setModStatusBadge('sf-mapTeleport', 'sf-mapTeleport-state', fsStat.mapTeleportActive);
   setModStatusBadge('sf-itemTeleport', 'sf-itemTeleport-state', fsStat.itemTeleportActive);
+  setModStatusBadge('sf-shortHardDrive', 'sf-shortHardDrive-state', fsStat.shortHardDriveActive);
+  setModStatusBadge('sf-flexSplines', 'sf-flexSplines-state', fsStat.flexSplinesActive);
+  setModStatusBadge('sf-autoSort', 'sf-autoSort-state', fsStat.autoSortActive);
+  setModStatusBadge('sf-togglepack', 'sf-togglepack-state', fsStat.togglepackActive);
   if (fsStat.vanillaMode) {
     document.getElementById('sf-sml-state').textContent = 'Vanilla-Modus (Alle Mods aus)';
   } else if (data.modLoader?.smlInstalled) {
@@ -1216,6 +1220,22 @@ document.querySelectorAll('#sftab-trainer .toggle').forEach((inp) => {
         'sf-itemTeleport': {
           modRef: 'GamesOMGTeleport',
           label: 'Schnecken-Teleporter (GamesOMG Teleport)'
+        },
+        'sf-shortHardDrive': {
+          modRef: 'ShortenHardDriveResearch',
+          label: 'Festplatten-Forschung verkuerzen'
+        },
+        'sf-flexSplines': {
+          modRef: 'FlexSplines',
+          label: 'Laengere Baender & Rohre (Flex Splines)'
+        },
+        'sf-autoSort': {
+          modRef: 'AutoSort',
+          label: 'Inventar automatisch sortieren (AutoSort)'
+        },
+        'sf-togglepack': {
+          modRef: 'Togglepack',
+          label: 'Jetpack/Hoverpack-Wechsel (Togglepack)'
         }
       };
       if (FICSIT_TOGGLE_MODS[inp.id]) {
@@ -1281,6 +1301,22 @@ document.querySelectorAll('#sftab-trainer .toggle').forEach((inp) => {
   });
 });
 
+document.getElementById('sf-clear-fow').addEventListener('click', async () => {
+  const cmd = '!clearfow';
+  try {
+    const res = await window.api.satisfactory.sendCommand(cmd);
+    if (res && res.sent) {
+      showToast('Karten-Nebel im Spiel aufgedeckt (!clearfow gesendet)!', 'success');
+    } else {
+      await window.api.satisfactory.copyCommand(cmd);
+      showToast('Befehl !clearfow kopiert – im Spiel Enter druecken & mit Strg+V einfuegen!', 'info');
+    }
+  } catch {
+    await window.api.satisfactory.copyCommand(cmd);
+    showToast('Befehl !clearfow kopiert!', 'info');
+  }
+});
+
 document.getElementById('sf-open-scim-map').addEventListener('click', () => {
   window.api.games.openUrl('https://satisfactory-calculator.com/en/interactive-map');
   showToast('SCIM Hoehlen-Karte im Browser geoeffnet (rechts unter Map Options „Caves“ aktivieren)!', 'info');
@@ -1299,7 +1335,19 @@ document.getElementById('sf-setup-all-mods').addEventListener('click', async (e)
     const selectedProfile = document.getElementById('sf-profile-select')?.value || 'Default';
     const sf = appSettings.satisfactory;
     const res = await window.api.satisfactory.installModPack({
-      modRefs: ['ContentLib', 'UtilityMod', 'EasyCheat', 'ViewThroughCollectibles', 'PioneerCaveSurvey', 'MapTeleport', 'GamesOMGTeleport'],
+      modRefs: [
+        'ContentLib',
+        'UtilityMod',
+        'EasyCheat',
+        'ViewThroughCollectibles',
+        'PioneerCaveSurvey',
+        'MapTeleport',
+        'GamesOMGTeleport',
+        'ShortenHardDriveResearch',
+        'FlexSplines',
+        'AutoSort',
+        'Togglepack'
+      ],
       categories: sf.categories,
       mode: sf.mode,
       targetPerMin: sf.targetRatePerMin,
