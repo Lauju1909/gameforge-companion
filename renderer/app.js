@@ -1008,6 +1008,11 @@ async function loadSatisfactory() {
   document.getElementById('sf-bp-count').textContent = data.blueprints.length;
   document.getElementById('sf-bak-count').textContent = data.backups.length;
 
+  const missingDirEl = document.getElementById('sf-missing-dir-hint');
+  if (missingDirEl) {
+    missingDirEl.style.display = data.installDir ? 'none' : 'block';
+  }
+
   const fsStat = data.ficsitStatus || {};
   const setModStatusBadge = (toggleId, badgeId, isActive) => {
     const el = document.getElementById(toggleId);
@@ -1192,10 +1197,10 @@ async function loadSatisfactory() {
 
 const SF_TOGGLE_COMMANDS = {
   'sf-unlimitedItems': '!nocost',
-  'sf-fillAllContainers': '!giveall 500',
+  'sf-fillAllContainers': '!unlockall',
   'sf-godMode': '!god',
-  'sf-noFallDamage': '!nofalldamage',
-  'sf-flightMode': '!fly'
+  'sf-noFallDamage': '!noclip',
+  'sf-flightMode': ['!fly', '!nopower']
 };
 
 document.querySelectorAll('#sftab-trainer .toggle').forEach((inp) => {
@@ -1290,10 +1295,20 @@ document.querySelectorAll('#sftab-trainer .toggle').forEach((inp) => {
         return;
       }
 
-      const cmd = SF_TOGGLE_COMMANDS[inp.id];
-      if (cmd && document.getElementById('sf-autoSend')?.checked) {
-        const res = await window.api.satisfactory.sendCommand(cmd);
-        if (res.sent) showToast(`Automatisch an Satisfactory gesendet: ${cmd}`, 'success');
+      const rawCmd = SF_TOGGLE_COMMANDS[inp.id];
+      if (rawCmd && document.getElementById('sf-autoSend')?.checked) {
+        const cmds = Array.isArray(rawCmd) ? rawCmd : [rawCmd];
+        const sentList = [];
+        for (const cmd of cmds) {
+          const res = await window.api.satisfactory.sendCommand(cmd);
+          if (res.sent) sentList.push(cmd);
+        }
+        if (sentList.length) {
+          showToast(`Im Spiel umgeschaltet (${sentList.join(' + ')})`, 'success');
+        } else {
+          await window.api.satisfactory.copyCommand(cmds.join(' '));
+          showToast(`Befehl kopiert (${cmds[0]}) – falls Spiel laeuft: Enter druecken & Strg+V`, 'info');
+        }
       }
     } catch {
       // ignore silent autosave errors
