@@ -115,23 +115,32 @@
 
         <div class="status-strip">
           <div style="display:flex;gap:14px;flex-wrap:wrap;align-items:center;">
-            <span>Mod-Manager Status: <strong id="sf-sml-state">Pruefe...</strong></span>
+            <span>Mods-Status: <strong id="sf-sml-state">Pruefe...</strong></span>
             <span>Maschinen-Turbo: <strong id="sf-ownmod-state">Pruefe...</strong></span>
           </div>
           <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
-            <label for="sf-profile-select" style="font-size:12px;color:var(--text-muted);">Mod-Manager Profil:</label>
-            <select id="sf-profile-select" class="select-input select-sm" aria-label="Mod-Manager Profil auswaehlen">
-              <option value="Default">Default</option>
-            </select>
-            <input type="text" id="sf-new-profile-name" class="text-input-sm" placeholder="Neuer Profilname..." aria-label="Name fuer neues Profil" />
-            <button class="btn btn-secondary btn-sm" id="sf-create-profile-btn">+ Neues Profil</button>
-            <label style="display:flex;align-items:center;gap:6px;font-size:12px;cursor:pointer;" title="Sendet Tastenbefehle automatisch direkt in das laufende Satisfactory">
-              <input type="checkbox" id="sf-autoSend" checked /> Befehle direkt senden
+            <label style="display:flex;align-items:center;gap:6px;font-size:12px;cursor:pointer;" title="Tippt Chat-Befehle automatisch direkt ins laufende Satisfactory">
+              <input type="checkbox" id="sf-autoSend" checked /> Befehle direkt ins Spiel senden
             </label>
             <label style="display:flex;align-items:center;gap:6px;font-size:12px;cursor:pointer;" title="Erstellt vor jedem Spielstart eine Sicherheitskopie deines Spielstands">
-              <input type="checkbox" id="sf-autoBackup" checked /> Spielstand sichern
+              <input type="checkbox" id="sf-autoBackup" checked /> Spielstand vor Start sichern
             </label>
+            <details class="advanced-profiles">
+              <summary>Erweitert: Profile</summary>
+              <div class="advanced-profiles-body">
+                <label for="sf-profile-select" style="font-size:12px;color:var(--text-muted);">Profil:</label>
+                <select id="sf-profile-select" class="select-input select-sm" aria-label="Mod-Manager Profil auswaehlen">
+                  <option value="Default">Default</option>
+                </select>
+                <input type="text" id="sf-new-profile-name" class="text-input-sm" placeholder="Neuer Profilname..." aria-label="Name fuer neues Profil" />
+                <button class="btn btn-secondary btn-sm" id="sf-create-profile-btn">+ Neues Profil</button>
+              </div>
+            </details>
           </div>
+        </div>
+
+        <div class="missing-dir-hint" id="sf-missing-dir-hint" style="display:none;" role="status">
+          <strong>Satisfactory-Ordner noch nicht gefunden:</strong> Klicke oben auf <strong>„Satisfactory-Ordner waehlen“</strong> und waehle den Ordner aus, in dem die Datei <code>FactoryGameSteam.exe</code> (oder <code>FactoryGame.exe</code>) liegt.
         </div>
 
         <!-- Smart Mod Update Banner (shown automatically when a newer mod version or new features exist) -->
@@ -176,14 +185,16 @@
             <div class="card-header">
               <h2>Cheats &amp; Tasten (Hotkeys)</h2>
               <div style="display:flex;gap:8px;flex-wrap:wrap;">
-                <button class="btn btn-secondary btn-sm" id="sf-enable-console">Konsole freischalten (F6)</button>
-                <button class="btn btn-primary btn-sm" id="sf-apply-profile">Befehle kopieren</button>
+                <button class="btn btn-secondary btn-sm" id="sf-enable-console" title="Erlaubt das Oeffnen der Spiel-Konsole mit F6">Konsole im Spiel freischalten (F6)</button>
+                <button class="btn btn-primary btn-sm" id="sf-apply-profile" title="Kopiert alle eingeschalteten Chat-Befehle zum Einfuegen">Befehle kopieren</button>
               </div>
             </div>
 
-            <div class="timing-legend">
-              <span class="badge-live">&#9679; Live im Spiel</span> Kannst du jederzeit umschalten, <strong>waehrend Satisfactory laeuft</strong> &nbsp;&bull;&nbsp;
-              <span class="badge-startup">&#9679; Vor Spielstart</span> Schaltest du <strong>vor dem Spielstart</strong> ein oder aus (falls das Spiel schon laeuft, kurz neu starten)
+            <div class="quickstart-box">
+              <strong>So geht&rsquo;s (ganz einfach in 3 Schritten):</strong>
+              <span>1. Einmalig oben <strong>&bdquo;Alle Satisfactory-Mods einrichten&ldquo;</strong> klicken.</span>
+              <span>2. <span class="badge-live">&#9679; Live im Spiel</span> funktioniert sofort waehrend du spielst (per Klick oder Taste <code>Alt+F1</code>&ndash;<code>Alt+F6</code>).</span>
+              <span>3. <span class="badge-startup">&#9679; Vor Spielstart</span> stellst du ein, bevor du Satisfactory startest. Zurueck zum normalen Spiel? Oben auf <strong>&bdquo;Alles ausschalten&ldquo;</strong> klicken!</span>
             </div>
 
             <div class="trainer-grid-2">
@@ -192,7 +203,7 @@
                   <span class="hotkey">Alt+F1</span>
                   <div>
                     <div class="trainer-name">Kostenlos bauen <span class="badge-live">Live im Spiel</span></div>
-                    <div class="trainer-desc">Schaltet im laufenden Spiel kostenloses Bauen an oder aus (!nocost)</div>
+                    <div class="trainer-desc">Alles bauen, ohne Material zu verbrauchen (schaltet im laufenden Spiel um)</div>
                   </div>
                 </div>
                 <input type="checkbox" class="toggle" id="sf-unlimitedItems" data-hotkey-slot="1" />
@@ -202,8 +213,8 @@
                 <div class="trainer-meta">
                   <span class="hotkey">Alt+F2</span>
                   <div>
-                    <div class="trainer-name">Alle Items ins Inventar <span class="badge-live">Live im Spiel</span></div>
-                    <div class="trainer-desc">Legt dir sofort je 500 Stueck von allen Teilen ins Inventar (!giveall 500)</div>
+                    <div class="trainer-name">Alle Meilensteine &amp; Forschungen freischalten <span class="badge-live">Live im Spiel</span></div>
+                    <div class="trainer-desc">Schaltet sofort alle HUB-Stufen &amp; Forschungen frei (einzelne Items findest du in Tab 3)</div>
                   </div>
                 </div>
                 <input type="checkbox" class="toggle" id="sf-fillAllContainers" data-hotkey-slot="2" />
@@ -214,7 +225,7 @@
                   <span class="hotkey">Alt+F3</span>
                   <div>
                     <div class="trainer-name">Unverwundbar (God-Mode) <span class="badge-live">Live im Spiel</span></div>
-                    <div class="trainer-desc">Du nimmst im laufenden Spiel keinen Schaden mehr (!god)</div>
+                    <div class="trainer-desc">Du nimmst im Spiel gar keinen Schaden mehr &ndash; auch keinen Fallschaden!</div>
                   </div>
                 </div>
                 <input type="checkbox" class="toggle" id="sf-godMode" data-hotkey-slot="3" />
@@ -224,8 +235,8 @@
                 <div class="trainer-meta">
                   <span class="hotkey">Alt+4</span>
                   <div>
-                    <div class="trainer-name">Kein Fallschaden <span class="badge-live">Live im Spiel</span></div>
-                    <div class="trainer-desc">Du verletzt dich beim Fallen aus jeder Hoehe nicht mehr (!nofalldamage)</div>
+                    <div class="trainer-name">Durch Waende gehen (Geist-Modus) <span class="badge-live">Live im Spiel</span></div>
+                    <div class="trainer-desc">Du kannst durch Felsen, Boeden &amp; Fabriken fliegen (perfekt fuer Hoehlen!)</div>
                   </div>
                 </div>
                 <input type="checkbox" class="toggle" id="sf-noFallDamage" data-hotkey-slot="4" />
@@ -235,7 +246,7 @@
                 <div class="trainer-meta">
                   <span class="hotkey">Alt+F5</span>
                   <div>
-                    <div class="trainer-name">Maschinen-Turbo (<span id="sf-hotkey-rate-label">10.000 / Min</span>) <span class="badge-startup">Beim Spielstart</span></div>
+                    <div class="trainer-name">Maschinen-Turbo (<span id="sf-hotkey-rate-label">10.000 / Min</span>) <span class="badge-startup">Vor Spielstart</span></div>
                     <div class="trainer-desc">Aktiviert deine schnellen Rezepte aus Tab 2 (wirkt ab dem naechsten Spielstart)</div>
                   </div>
                 </div>
@@ -247,7 +258,7 @@
                   <span class="hotkey">Alt+F6</span>
                   <div>
                     <div class="trainer-name">Fliegen &amp; Kein Strom noetig <span class="badge-live">Live im Spiel</span></div>
-                    <div class="trainer-desc">Frei durch die Welt fliegen und Maschinen ohne Strom betreiben (!fly / !nopower)</div>
+                    <div class="trainer-desc">Frei durch die Welt fliegen und alle Maschinen laufen ohne Strom</div>
                   </div>
                 </div>
                 <input type="checkbox" class="toggle" id="sf-flightMode" data-hotkey-slot="6" />
@@ -258,13 +269,13 @@
                   <span class="hotkey">Karte</span>
                   <div>
                     <div class="trainer-name">
-                      Somersloops, Mercer-Sphaeren, Schnecken &amp; Festplatten auf Karte
+                      Schnecken, Somersloops &amp; Festplatten auf Karte sehen
                       <span class="badge-off" id="sf-collectiblesMap-state">&#9675; AUS</span>
                       <span class="badge-startup">Vor Spielstart</span>
                     </div>
                     <div class="trainer-desc">
-                      Mod „View-through Collectibles“ (ficsit.app): Zeigt alle Sammel-Items auf Karte, Kompass &amp; durch Waende.
-                      <strong>Wann umschaltbar:</strong> Vor Spielstart AN/AUS schalten (bei laufendem Spiel danach kurz neu starten). Im Spiel unter <em>ESC &rarr; Optionen &rarr; Mods</em> „Show on Map“ aktivieren.
+                      Zeigt alle Sammel-Items auf deiner Karte (Taste <strong>M</strong>), dem Kompass und durch Waende an.
+                      <strong>Im Spiel:</strong> Einmal unter <em>ESC &rarr; Optionen &rarr; Mods &rarr; View-through Collectibles</em> <strong>&bdquo;Show on Map&ldquo;</strong> einschalten.
                     </div>
                   </div>
                 </div>
@@ -281,8 +292,8 @@
                       <span class="badge-startup">Vor Spielstart</span>
                     </div>
                     <div class="trainer-desc">
-                      Mod „Pioneer Cave Survey“ (ficsit.app): Fuegt ca. 150 Hoehleneingaenge zum Objekt-Scanner hinzu (piept immer schneller in der Naehe).
-                      <strong>Wann umschaltbar:</strong> Vor Spielstart AN/AUS schalten. Im Spiel im MAM unter „Caving“ freischalten &amp; Scanner auf „Cave Entrance“ stellen.
+                      Dein Objekt-Scanner piept in der Naehe von ca. 150 Hoehleneingaengen immer schneller.
+                      <strong>Im Spiel:</strong> Einmal im MAM unter <em>Caving</em> freischalten &amp; den Scanner auf <em>Cave Entrance</em> stellen.
                     </div>
                   </div>
                 </div>
@@ -294,13 +305,13 @@
                   <span class="hotkey">Karte+TP</span>
                   <div>
                     <div class="trainer-name">
-                      Karten-Klick-Teleport (auf Karte klicken)
+                      Auf Karte klicken &amp; sofort hinteleportieren
                       <span class="badge-off" id="sf-mapTeleport-state">&#9675; AUS</span>
                       <span class="badge-startup">Vor Spielstart</span>
                     </div>
                     <div class="trainer-desc">
-                      Mod „Map Teleport“ (ficsit.app): Karte (<strong>M</strong>) oeffnen und mit <strong>Shift + Linksklick</strong> (oder Strg + Klick) auf eine aufgedeckte Stelle klicken, um sicher dorthin zu teleportieren (inkl. „Zurueck“-Button).
-                      <strong>Tipp:</strong> Mit der Karten-Radar-Mod siehst du Schnecken direkt auf der Karte! <strong>Wann umschaltbar:</strong> Vor Spielstart AN/AUS schalten (nur zu Fuss nutzbar).
+                      Karte (<strong>M</strong>) oeffnen und mit <strong>Shift + Linksklick</strong> auf eine aufgedeckte Stelle klicken &rarr; du wirst sicher dorthin teleportiert (mit &bdquo;Zurueck&ldquo;-Button, nur zu Fuss).
+                      <strong>Tipp:</strong> Unten erst &bdquo;Weltkarte aufdecken&ldquo; klicken!
                     </div>
                   </div>
                 </div>
@@ -312,13 +323,12 @@
                   <span class="hotkey">F9</span>
                   <div>
                     <div class="trainer-name">
-                      Schnecken-, Somersloop- &amp; Hoehlen-Teleporter
+                      Direkt zu Schnecken, Somersloops &amp; Hoehlen springen
                       <span class="badge-off" id="sf-itemTeleport-state">&#9675; AUS</span>
                       <span class="badge-startup">Vor Spielstart</span>
                     </div>
                     <div class="trainer-desc">
-                      Mod „GamesOMG Teleport“ (ficsit.app): Im Spiel <strong>F9</strong> druecken &rarr; alle Schnecken, Somersloops, Mercer-Sphaeren, Festplatten &amp; Erze werden nach Entfernung gelistet. Anklicken = sofort exakt daneben stehen (auch <strong>in Hoehlen</strong>!). Mit <strong>F10</strong> wieder zurueck.
-                      <strong>Wann umschaltbar:</strong> Vor Spielstart AN/AUS schalten (nur zu Fuss).
+                      Im Spiel <strong>F9</strong> druecken &rarr; alle Schnecken, Somersloops, Mercer-Sphaeren, Festplatten &amp; Erze werden aufgelistet. Anklicken = sofort direkt daneben stehen (auch <strong>in Hoehlen</strong>!). Mit <strong>F10</strong> wieder zurueck.
                     </div>
                   </div>
                 </div>
@@ -330,13 +340,12 @@
                   <span class="hotkey">MAM</span>
                   <div>
                     <div class="trainer-name">
-                      Festplatten-Forschung verkuerzen
+                      Festplatten-Analyse in der MAM verkuerzen
                       <span class="badge-off" id="sf-shortHardDrive-state">&#9675; AUS</span>
                       <span class="badge-startup">Vor Spielstart</span>
                     </div>
                     <div class="trainer-desc">
-                      Mod „Shorter Hard Drive Research“ (ficsit.app): Verkuerzt die 10-Minuten-Wartezeit bei Festplatten in der MAM (unter <em>ESC &rarr; Optionen &rarr; Mods</em> einstellbar, z. B. auf sofort).
-                      <strong>Wann umschaltbar:</strong> Vor Spielstart AN/AUS schalten.
+                      Verkuerzt die 10-Minuten-Wartezeit bei Festplatten in der MAM (unter <em>ESC &rarr; Optionen &rarr; Mods</em> einstellbar, z. B. auf sofort).
                     </div>
                   </div>
                 </div>
@@ -348,13 +357,12 @@
                   <span class="hotkey">Bau</span>
                   <div>
                     <div class="trainer-name">
-                      Laengere Baender &amp; Rohre (Flex Splines)
+                      Laengere Foerderbaender, Rohre &amp; Gleise bauen
                       <span class="badge-off" id="sf-flexSplines-state">&#9675; AUS</span>
                       <span class="badge-startup">Vor Spielstart</span>
                     </div>
                     <div class="trainer-desc">
-                      Mod „Flex Splines“ (ficsit.app): Erlaubt viel laengere Foerderbaender, Rohre, Gleise, Stromleitungen &amp; Hypertubes am Stueck.
-                      <strong>Wann umschaltbar:</strong> Vor Spielstart AN/AUS schalten (gebaute Baender bleiben Vanilla-kompatibel!).
+                      Erlaubt deutlich laengere Foerderbaender, Rohre, Gleise, Stromleitungen &amp; Hypertubes am Stueck (Spielstand bleibt trotzdem normal nutzbar!).
                     </div>
                   </div>
                 </div>
@@ -366,13 +374,12 @@
                   <span class="hotkey">Sort</span>
                   <div>
                     <div class="trainer-name">
-                      Inventar automatisch sortieren
+                      Inventar automatisch aufräumen
                       <span class="badge-off" id="sf-autoSort-state">&#9675; AUS</span>
                       <span class="badge-startup">Vor Spielstart</span>
                     </div>
                     <div class="trainer-desc">
-                      Mod „Auto - Sort Inventory“ (ficsit.app): Sortiert dein Inventar automatisch jedes Mal sauber, wenn du es oeffnest.
-                      <strong>Wann umschaltbar:</strong> Vor Spielstart AN/AUS schalten.
+                      Sortiert dein Inventar automatisch jedes Mal sauber, wenn du es oeffnest.
                     </div>
                   </div>
                 </div>
@@ -389,8 +396,7 @@
                       <span class="badge-startup">Vor Spielstart</span>
                     </div>
                     <div class="trainer-desc">
-                      Mod „Togglepack“ (ficsit.app): Wechselt mit nur einer Taste (in den Spiel-Tastenbelegungen einstellbar) sofort zwischen Jetpack und Hoverpack.
-                      <strong>Wann umschaltbar:</strong> Vor Spielstart AN/AUS schalten.
+                      Wechselt mit nur einer Taste (in den Spiel-Tastenbelegungen einstellbar) sofort zwischen Jetpack und Hoverpack hin und her.
                     </div>
                   </div>
                 </div>
@@ -403,15 +409,15 @@
                 <span class="hotkey">Karte</span>
                 <div>
                   <div class="trainer-name">
-                    Ganze Weltkarte aufdecken (Nebel entfernen)
+                    Ganze Weltkarte sofort aufdecken (Nebel entfernen)
                     <span class="badge-live">Live im Spiel</span>
                   </div>
                   <div class="trainer-desc">
-                    Sendet <code>!clearfow</code> an Satisfactory (oder kopiert den Befehl) &ndash; entfernt den schwarzen Nebel auf der gesamten Karte, damit du ueberall mit dem <strong>Karten-Klick-Teleport</strong> hinspringen kannst!
+                    Entfernt den schwarzen Nebel auf der gesamten Weltkarte im laufenden Spiel, damit du ueberall mit dem <strong>Karten-Klick-Teleport</strong> hinspringen kannst!
                   </div>
                 </div>
               </div>
-              <button type="button" class="btn btn-primary btn-sm" id="sf-clear-fow">Karte komplett aufdecken (!clearfow)</button>
+              <button type="button" class="btn btn-primary btn-sm" id="sf-clear-fow">Weltkarte aufdecken</button>
             </div>
 
             <div class="trainer-row" style="margin-top:10px;cursor:default;">
@@ -616,7 +622,7 @@
                   <span class="hotkey">3</span>
                   <div>
                     <div class="trainer-name">Im Spiel jederzeit mit Alt + F1 bis Alt + F6 umschalten</div>
-                    <div class="trainer-desc">Alt+F1 = Kostenlos bauen &bull; Alt+F2 = Items geben &bull; Alt+F3 = Unverwundbar &bull; Alt+4 = Kein Fallschaden &bull; Alt+F5 = Maschinen-Turbo AN/AUS &bull; Alt+F6 = Fliegen. Hoher Ton = AN, tiefer Ton = AUS.</div>
+                    <div class="trainer-desc">Alt+F1 = Kostenlos bauen &bull; Alt+F2 = Alles freischalten (HUB &amp; MAM) &bull; Alt+F3 = Unverwundbar (inkl. Fallschaden) &bull; Alt+4 = Durch Waende fliegen &bull; Alt+F5 = Maschinen-Turbo AN/AUS &bull; Alt+F6 = Fliegen &amp; Kein Strom. Hoher Ton = AN, tiefer Ton = AUS.</div>
                   </div>
                 </div>
               </div>

@@ -1,5 +1,16 @@
 [
   {
+    "version": "3.16.0",
+    "date": "2026-12-13",
+    "title": "Fehler behoben & komplett einsteigerfreundlich gemacht",
+    "changes": [
+      "Fehler behoben: „Fliegen & Kein Strom noetig“ (Alt+F6) sendet jetzt wirklich beide Befehle (!fly und !nopower) ins Spiel.",
+      "Fehler behoben: Alt+F2 schaltet jetzt zuverlaessig alle HUB- & MAM-Meilensteine frei (!unlockall) und Alt+4 schaltet den Geist-Modus (durch Waende fliegen, !noclip) – da God-Mode (Alt+F3) ohnehin schon vor Fallschaden schuetzt.",
+      "Neue „So geht's in 3 Schritten“-Box direkt oben in Tab 1 und klare Alltagssprache bei allen Schaltern ohne Fachbegriffe.",
+      "Automatischer Hinweis, falls der Satisfactory-Ordner noch gewaehlt werden muss, und aufgeraeumte Statusleiste (Profile unter „Erweitert“)."
+    ]
+  },
+  {
     "version": "3.15.0",
     "date": "2026-12-06",
     "title": "Karte aufdecken (!clearfow), kurze Festplatten, laengere Baender, AutoSort & Togglepack",

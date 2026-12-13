@@ -1600,3 +1600,47 @@ body.high-contrast .toggle:checked::after {
 .changelog-items li {
   margin-bottom: 3px;
 }
+
+/* ==================== BEGINNER UX HELPERS ==================== */
+.quickstart-box {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: rgba(99, 102, 241, 0.1);
+  border: 1px solid rgba(99, 102, 241, 0.3);
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: #e2e8f0;
+  margin-bottom: 10px;
+}
+
+.missing-dir-hint {
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: rgba(245, 158, 11, 0.14);
+  border: 1px solid rgba(245, 158, 11, 0.45);
+  color: #fde68a;
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+
+.advanced-profiles {
+  display: inline-block;
+  font-size: 12px;
+}
+
+.advanced-profiles summary {
+  cursor: pointer;
+  color: var(--text-muted);
+  user-select: none;
+}
+
+.advanced-profiles[open] .advanced-profiles-body {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+  flex-wrap: wrap;
+}

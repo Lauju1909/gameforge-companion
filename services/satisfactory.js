@@ -132,13 +132,13 @@ function saveProfile(configDir, newProfile) {
 function buildCommandBatch(profile) {
   const cmds = [];
   if (profile.godMode) cmds.push('!god');
-  if (profile.noFallDamage) cmds.push('!nofalldamage');
+  if (profile.noFallDamage) cmds.push('!noclip');
   if (profile.unlimitedItems) cmds.push('!nocost');
-  if (profile.fillAllContainers) cmds.push('!giveall 500');
+  if (profile.fillAllContainers) cmds.push('!unlockall');
   if (profile.infiniteMachines) cmds.push('!instantcraft');
   if (profile.flightMode) cmds.push('!fly');
   if (profile.noPower) cmds.push('!nopower');
-  if (profile.unlockAll) cmds.push('!unlockall');
+  if (profile.unlockAll && !profile.fillAllContainers) cmds.push('!unlockall');
   return cmds;
 }
 

@@ -655,7 +655,8 @@ ipcMain.handle('satisfactory:sendCommand', async (_event, text) => {
 });
 
 ipcMain.handle('satisfactory:ficsitStatus', () => {
-  return ficsit.getStatus(app.getPath('userData'));
+  const detected = getDetectedGames();
+  return ficsit.getStatus(app.getPath('userData'), detected.satisfactory.install.installDir);
 });
 
 ipcMain.handle('satisfactory:recipes', () => {
@@ -668,7 +669,19 @@ ipcMain.handle('satisfactory:installModPack', async (_event, payload) => {
   const sfCfg = settings.satisfactory || {};
   const modRefs = Array.isArray(payload)
     ? payload
-    : payload?.modRefs || ['ContentLib', 'UtilityMod', 'EasyCheat', 'ViewThroughCollectibles', 'PioneerCaveSurvey'];
+    : payload?.modRefs || [
+        'ContentLib',
+        'UtilityMod',
+        'EasyCheat',
+        'ViewThroughCollectibles',
+        'PioneerCaveSurvey',
+        'MapTeleport',
+        'GamesOMGTeleport',
+        'ShortenHardDriveResearch',
+        'FlexSplines',
+        'AutoSort',
+        'Togglepack'
+      ];
   const categories = Array.isArray(payload) ? sfCfg.categories : payload?.categories || sfCfg.categories;
   const profileName = Array.isArray(payload) ? null : payload?.profileName || null;
   const mode = Array.isArray(payload) ? sfCfg.mode : payload?.mode || sfCfg.mode || 'rate';
