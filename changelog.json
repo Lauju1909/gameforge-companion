@@ -1,5 +1,15 @@
 [
   {
+    "version": "3.23.0",
+    "date": "2026-12-19",
+    "title": "Durchgaengig einheitliche Mod- & Statusanzeigen in allen Tabs",
+    "changes": [
+      "Statusleiste in Satisfactory zeigt jetzt direkt die genaue Anzahl installierter Mods an und warnt beim Maschinen-Turbo, falls ContentLib noch fehlt.",
+      "Auch in Tab 2 (Maschinen-Turbo) und Tab 3 (Item-Spawner) erscheint jetzt automatisch eine klare Warnung, falls ContentLib bzw. Pak Utility Mod nicht installiert ist.",
+      "Alle 3 Spiele (Satisfactory, Factorio, RimWorld) zeigen jetzt ueberall einheitlich „Installiert & Aktiv“ vs. „Nicht installiert (Vanilla)“."
+    ]
+  },
+  {
     "version": "3.22.0",
     "date": "2026-12-19",
     "title": "Fehler behoben: Installierte Mods werden jetzt exakt ueber Lockfile & Ordner erkannt",

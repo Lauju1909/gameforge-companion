@@ -339,6 +339,10 @@
               <span class="badge-startup">&#9679; Beim Spielstart</span> Alle Einstellungen in diesem Tab aendern Spiel-Dateien und werden <strong>beim naechsten Start von Satisfactory</strong> aktiv (und automatisch uebernommen, wenn du oben auf „Spiel mit Einstellungen starten“ klickst).
             </div>
 
+            <div class="missing-dir-hint" id="sf-tab2-contentlib-warn" style="display:none;margin-bottom:10px;" role="status">
+              <strong>&#9888; Mod nicht installiert (ContentLib):</strong> Damit der Maschinen-Turbo, kostenloses Bauen und kostenlose HUB/MAM-Freischaltungen im Spiel funktionieren, installiere bitte in <strong>Tab 1 unter „3. Nicht installierte Mods“</strong> die Mod <strong>ContentLib</strong>.
+            </div>
+
             <div class="trainer-grid-2" style="margin-bottom:6px;">
               <label class="trainer-row">
                 <div>
@@ -434,7 +438,10 @@
             <div class="card">
               <div class="card-header">
                 <h2>Schnell-Item-Spawner</h2>
-                <span class="pill">Auto-Send / Kopieren</span>
+                <div style="display:flex;gap:6px;align-items:center;">
+                  <span class="badge-mod-missing" id="sf-spawner-warn" style="display:none;">&#9888; Mod nicht installiert (UtilityMod)</span>
+                  <span class="pill">Auto-Send / Kopieren</span>
+                </div>
               </div>
               <div class="resource-list" id="sf-items-list" style="max-height: 310px;"></div>
             </div>

@@ -1049,13 +1049,21 @@ async function loadSatisfactory() {
     clearFowWarn.style.display = utilityInstalled ? 'none' : 'inline-block';
     clearFowWarn.textContent = '\u26a0 Mod nicht installiert (UtilityMod)';
   }
+  const installedCount = Object.values(modDetails).filter((d) => d.installed).length + (fsStat.extraInstalledMods?.length || 0);
   if (fsStat.vanillaMode) {
     document.getElementById('sf-sml-state').textContent = 'Vanilla-Modus (Alle Mods aus)';
   } else if (data.modLoader?.smlInstalled) {
-    document.getElementById('sf-sml-state').textContent = `Aktiv (Profil: ${fsStat.activeProfile || 'Default'})`;
+    document.getElementById('sf-sml-state').textContent = `Aktiv (${installedCount} Mod${installedCount === 1 ? '' : 's'} \u2022 Profil: ${fsStat.activeProfile || 'Default'})`;
   } else {
     document.getElementById('sf-sml-state').textContent = 'Nicht installiert';
   }
+
+  const contentLibInstalled = hasModMeta ? Boolean(modDetails.ContentLib?.installed) : true;
+  const tab2Warn = document.getElementById('sf-tab2-contentlib-warn');
+  if (tab2Warn) tab2Warn.style.display = contentLibInstalled ? 'none' : 'block';
+
+  const spawnerWarn = document.getElementById('sf-spawner-warn');
+  if (spawnerWarn) spawnerWarn.style.display = utilityInstalled ? 'none' : 'inline-block';
 
   const profSelect = document.getElementById('sf-profile-select');
   if (profSelect) {
@@ -1073,7 +1081,9 @@ async function loadSatisfactory() {
 
   const own = data.ownMod || {};
   document.getElementById('sf-ownmod-state').textContent = own.installed
-    ? `Aktiv (${own.activeCount} Rezepte, ${formatRate(appSettings.satisfactory.targetRatePerMin)})`
+    ? contentLibInstalled
+      ? `Aktiv (${own.activeCount} Rezepte, ${formatRate(appSettings.satisfactory.targetRatePerMin)})`
+      : 'Bereit (ContentLib nicht installiert!)'
     : 'Aus (Normal)';
 
   // Dynamically adapt main setup button when mods are already installed
@@ -1143,7 +1153,7 @@ async function loadSatisfactory() {
   document.getElementById('sf-fillAllContainers').checked = Boolean(p.fillAllContainers);
   document.getElementById('sf-godMode').checked = Boolean(p.godMode);
   document.getElementById('sf-noFallDamage').checked = Boolean(p.noFallDamage);
-  document.getElementById('sf-infiniteMachines').checked = Boolean(own.installed || p.infiniteMachines);
+  document.getElementById('sf-infiniteMachines').checked = Boolean((own.installed || p.infiniteMachines) && contentLibInstalled);
   document.getElementById('sf-flightMode').checked = Boolean(p.flightMode);
 
   const itemsEl = document.getElementById('sf-items-list');
@@ -1303,7 +1313,9 @@ function renderSfModSections(fsStat) {
   };
 
   installedEl.innerHTML = '';
-  if (!installedMods.length) {
+  if (!detectedGames?.satisfactory?.install?.found && !installedMods.length) {
+    installedEl.innerHTML = '<div class="empty-state">Bitte oben zuerst „Satisfactory-Ordner waehlen“ klicken, um installierte Mods zu pruefen.</div>';
+  } else if (!installedMods.length) {
     installedEl.innerHTML = '<div class="empty-state">Noch keine Mods installiert &ndash; waehle unten bei „Nicht installierte Mods“ aus.</div>';
   } else {
     for (const m of installedMods) installedEl.appendChild(buildRow(m, true));
@@ -1829,8 +1841,8 @@ function readFactorioForm() {
 
 function renderFactorioStatus(status) {
   document.getElementById('fac-mod-state').textContent = status.installed
-    ? `Aktiv (v${status.modVersion})`
-    : 'Vanilla (Mod aus)';
+    ? `Installiert & Aktiv (v${status.modVersion})`
+    : 'Nicht installiert (Vanilla)';
   document.getElementById('fac-mods-path').textContent = status.modsDir;
 
   const c = status.config || {};
@@ -2020,9 +2032,9 @@ async function loadRimworld() {
   const modStatusEl = document.getElementById('rw-mod-status');
   const rwInstalled = Boolean(overview.modStatus?.installed);
   if (rwInstalled) {
-    modStatusEl.textContent = `Eigene Mod aktiv${overview.modStatus.enabledInConfig ? ' (in ModsConfig.xml)' : ''}`;
+    modStatusEl.textContent = `Installiert & Aktiv${overview.modStatus.enabledInConfig ? ' (in ModsConfig.xml)' : ''}`;
   } else if (overview.modsDir) {
-    modStatusEl.textContent = `Vanilla (Mod aus) • Ordner bereit`;
+    modStatusEl.textContent = 'Nicht installiert (Vanilla \u2022 Ordner bereit)';
   } else {
     modStatusEl.textContent = 'Bitte einmal deinen RimWorld Mods-Ordner waehlen';
   }
