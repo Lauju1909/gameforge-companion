@@ -674,6 +674,7 @@ ipcMain.handle('satisfactory:installModPack', async (_event, payload) => {
         'UtilityMod',
         'EasyCheat',
         'ViewThroughCollectibles',
+        'Cartograph',
         'PioneerCaveSurvey',
         'MapTeleport',
         'GamesOMGTeleport',
@@ -701,7 +702,15 @@ ipcMain.handle('satisfactory:installModPack', async (_event, payload) => {
     }
   };
 
-  const res = await ficsit.installModPack(app.getPath('userData'), modRefs, installDir, emit, profileName);
+  const syncRecommended = Boolean(!Array.isArray(payload) && payload?.syncRecommended);
+  const res = await ficsit.installModPack(
+    app.getPath('userData'),
+    modRefs,
+    installDir,
+    emit,
+    profileName,
+    syncRecommended
+  );
 
   emit({
     percent: 96,

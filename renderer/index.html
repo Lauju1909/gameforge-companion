@@ -107,7 +107,7 @@
           </div>
           <div class="hero-actions">
             <button class="btn btn-primary btn-lg" data-launch="satisfactory">&#9654; Spiel mit Einstellungen starten</button>
-            <button class="btn btn-accent-soft btn-lg" id="sf-setup-all-mods">&#9881; Alle Satisfactory-Mods einrichten</button>
+            <button class="btn btn-accent-soft btn-lg" id="sf-setup-all-mods">&#9881; Mods auswaehlen &amp; einrichten</button>
             <button class="btn btn-danger" id="sf-vanilla-btn" title="Entfernt alle Mods &amp; Patches sauber fuer normales Spiel">Alles ausschalten (Normales Spiel)</button>
             <button class="btn btn-ghost" id="sf-pick-install" title="Hauptordner mit FactoryGameSteam.exe / FactoryGame.exe waehlen (NICHT Dokumente)">Satisfactory-Ordner waehlen</button>
           </div>
@@ -192,7 +192,7 @@
 
             <div class="quickstart-box">
               <strong>So geht&rsquo;s (ganz einfach in 3 Schritten):</strong>
-              <span>1. Einmalig oben <strong>&bdquo;Alle Satisfactory-Mods einrichten&ldquo;</strong> klicken.</span>
+              <span>1. Einmalig oben <strong>&bdquo;Mods auswaehlen &amp; einrichten&ldquo;</strong> klicken &amp; gewuenschte Mods anhaken.</span>
               <span>2. <span class="badge-live">&#9679; Live im Spiel</span> funktioniert sofort waehrend du spielst (per Klick oder Taste <code>Alt+F1</code>&ndash;<code>Alt+F6</code>).</span>
               <span>3. <span class="badge-startup">&#9679; Vor Spielstart</span> stellst du ein, bevor du Satisfactory startest. Zurueck zum normalen Spiel? Oben auf <strong>&bdquo;Alles ausschalten&ldquo;</strong> klicken!</span>
             </div>
@@ -262,6 +262,23 @@
                   </div>
                 </div>
                 <input type="checkbox" class="toggle" id="sf-flightMode" data-hotkey-slot="6" />
+              </label>
+
+              <label class="trainer-row">
+                <div class="trainer-meta">
+                  <span class="hotkey">Karte</span>
+                  <div>
+                    <div class="trainer-name">
+                      Gebaeude &amp; Fabriken auf der Karte sehen
+                      <span class="badge-off" id="sf-cartograph-state">&#9675; AUS</span>
+                      <span class="badge-startup">Vor Spielstart</span>
+                    </div>
+                    <div class="trainer-desc">
+                      Zeigt alle deine gebauten Fabriken, Maschinen, Fundamente und Foerderbaender direkt auf der Karte (Taste <strong>M</strong>) an &ndash; perfekt fuer die Uebersicht!
+                    </div>
+                  </div>
+                </div>
+                <input type="checkbox" class="toggle" id="sf-cartograph" aria-label="Gebaeude auf der Karte Mod Cartograph ein- oder ausschalten" />
               </label>
 
               <label class="trainer-row">
@@ -601,7 +618,7 @@
                 <div class="trainer-meta">
                   <span class="hotkey">1</span>
                   <div>
-                    <div class="trainer-name">Einmalig: „Alle Satisfactory-Mods einrichten“ klicken</div>
+                    <div class="trainer-name">Einmalig: „Mods auswaehlen &amp; einrichten“ klicken</div>
                     <div class="trainer-desc">Installiert automatisch alle noetigen Mods und aktiviert deinen Maschinen-Turbo fuer alle 290+ Rezepte. Falls dein Spiel nicht auf C: liegt, vorher einmal auf „Satisfactory-Ordner waehlen“ klicken.</div>
                   </div>
                 </div>
@@ -983,6 +1000,32 @@
         <button id="bug-btn-send-gh" class="btn btn-secondary">Auf GitHub melden</button>
         <button id="bug-btn-save-only" class="btn btn-secondary">Als Datei speichern</button>
         <button id="bug-btn-cancel" class="btn btn-ghost">Abbrechen</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Accessible Mod Selection Checklist Modal -->
+  <div id="sf-mods-modal-backdrop" class="modal-backdrop" style="display:none;" role="presentation">
+    <div id="sf-mods-modal" class="modal-card sf-mods-modal-card" role="dialog" aria-modal="true" aria-labelledby="sf-mods-modal-title">
+      <div class="modal-header">
+        <div class="modal-icon" aria-hidden="true">&#9881;</div>
+        <div>
+          <h2 id="sf-mods-modal-title">Satisfactory-Mods auswaehlen &amp; einrichten</h2>
+          <div class="modal-versions">Hake nur die Mods an, die du brauchst &ndash; bei jeder steht genau dabei, wofuer sie gut ist.</div>
+        </div>
+      </div>
+
+      <div class="sf-mods-quickbar">
+        <button type="button" class="btn btn-secondary btn-sm" id="sf-mods-select-all">Alle anhaken</button>
+        <button type="button" class="btn btn-secondary btn-sm" id="sf-mods-select-core">Nur Basis (Cheats &amp; Turbo)</button>
+        <button type="button" class="btn btn-ghost btn-sm" id="sf-mods-select-none">Alle abwaehlen</button>
+      </div>
+
+      <div id="sf-mods-checklist" class="sf-mods-checklist"></div>
+
+      <div class="modal-actions">
+        <button type="button" id="sf-mods-btn-cancel" class="btn btn-ghost">Abbrechen</button>
+        <button type="button" id="sf-mods-btn-install" class="btn btn-primary btn-lg">Ausgewaehlte Mods einrichten</button>
       </div>
     </div>
   </div>
