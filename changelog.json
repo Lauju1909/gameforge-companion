@@ -1,5 +1,14 @@
 [
   {
+    "version": "3.25.0",
+    "date": "2026-12-19",
+    "title": "Satisfactory-Startproblem behoben (Steam-Start & Fokus-Schutz)",
+    "changes": [
+      "Steam-Spiele (wie Satisfactory) werden jetzt sauber ueber Steam (steam://rungameid/...) gestartet, damit Steam & der Mod-Loader ohne Haenger starten.",
+      "Die Spiel-Overlay-Meldung stiehlt beim Spielstart keinen Fenster-Fokus mehr (focusable: false + showInactive), sodass Satisfactory nicht mehr blockiert oder minimiert wird."
+    ]
+  },
+  {
     "version": "3.24.0",
     "date": "2026-12-19",
     "title": "Saubere Mod-Erkennung ohne Systemordner (GameFeatures)",

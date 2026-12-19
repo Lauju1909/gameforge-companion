@@ -46,7 +46,8 @@ function showInGameOverlay(gameName, items = []) {
     resizable: false,
     alwaysOnTop: true,
     skipTaskbar: true,
-    focusable: true,
+    focusable: false,
+    show: false,
     webPreferences: {
       contextIsolation: true,
       nodeIntegration: false
@@ -60,6 +61,11 @@ function showInGameOverlay(gameName, items = []) {
   }).toString();
 
   overlayWindow.loadFile(path.join(__dirname, 'renderer', 'overlay.html'), { search: query });
+  overlayWindow.once('ready-to-show', () => {
+    if (overlayWindow && !overlayWindow.isDestroyed()) {
+      overlayWindow.showInactive();
+    }
+  });
   overlayWindow.on('closed', () => {
     overlayWindow = null;
   });
@@ -434,9 +440,22 @@ ipcMain.handle('games:launch', async (_event, payload) => {
   const labels = { satisfactory: 'Satisfactory', factorio: 'Factorio', rimworld: 'RimWorld' };
   watchGameProcessAndShowOverlay(gameId, labels[gameId] || gameId, overlayItems);
 
+  const isSteamInstall =
+    Boolean(game.install.steamAppId) &&
+    (!game.install.installDir || /steamapps/i.test(game.install.installDir));
+
+  if (isSteamInstall) {
+    const steamUrl = `steam://rungameid/${game.install.steamAppId}`;
+    await shell.openExternal(steamUrl);
+    return { method: 'steam', target: steamUrl, actions };
+  }
+
   if (game.install.found && game.install.exePath) {
+    const cleanEnv = { ...process.env };
+    delete cleanEnv.ELECTRON_RUN_AS_NODE;
     const child = spawn(game.install.exePath, [], {
       cwd: game.install.installDir,
+      env: cleanEnv,
       detached: true,
       stdio: 'ignore'
     });
