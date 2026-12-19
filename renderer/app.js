@@ -1031,6 +1031,7 @@ async function loadSatisfactory() {
   setModStatusBadge('sf-itemTeleport', 'sf-itemTeleport-state', fsStat.itemTeleportActive);
   setModStatusBadge('sf-shortHardDrive', 'sf-shortHardDrive-state', fsStat.shortHardDriveActive);
   setModStatusBadge('sf-flexSplines', 'sf-flexSplines-state', fsStat.flexSplinesActive);
+  setModStatusBadge('sf-curveBuilder', 'sf-curveBuilder-state', fsStat.curveBuilderActive);
   setModStatusBadge('sf-autoSort', 'sf-autoSort-state', fsStat.autoSortActive);
   setModStatusBadge('sf-togglepack', 'sf-togglepack-state', fsStat.togglepackActive);
   if (fsStat.vanillaMode) {
@@ -1240,6 +1241,10 @@ document.querySelectorAll('#sftab-trainer .toggle').forEach((inp) => {
           modRef: 'FlexSplines',
           label: 'Laengere Baender & Rohre (Flex Splines)'
         },
+        'sf-curveBuilder': {
+          modRef: 'CurveBuilder',
+          label: 'Kurven bauen (Curve Builder)'
+        },
         'sf-autoSort': {
           modRef: 'AutoSort',
           label: 'Inventar automatisch sortieren (AutoSort)'
@@ -1363,6 +1368,7 @@ function openSfModsModal() {
     const timingClass = mod.timing === 'Live im Spiel' ? 'badge-live' : 'badge-startup';
     const activeBadge = isActive ? '<span class="badge-on">&#9679; Aktiv</span>' : '';
     const coreBadge = mod.core ? '<span class="pill">Basis</span>' : '';
+    const warnHtml = mod.warning ? `<div class="sf-mod-check-warning">&#9888; ${mod.warning}</div>` : '';
     row.innerHTML = `
       <input type="checkbox" class="sf-mod-checkbox" value="${mod.ref}" data-core="${mod.core ? '1' : '0'}" ${defaultChecked ? 'checked' : ''} />
       <div>
@@ -1373,6 +1379,7 @@ function openSfModsModal() {
           ${activeBadge}
         </div>
         <div class="sf-mod-check-desc">${mod.desc || ''}</div>
+        ${warnHtml}
       </div>
     `;
     listEl.appendChild(row);

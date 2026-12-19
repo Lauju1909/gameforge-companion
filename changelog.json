@@ -1,5 +1,14 @@
 [
   {
+    "version": "3.18.0",
+    "date": "2026-12-19",
+    "title": "Curve Builder (Kurven & Kreise bauen) mit Hinweis",
+    "changes": [
+      "Neue Mod „Kurven & Kreise bauen (Curve Builder)“ in der Mod-Auswahlliste und als 1-Klick-Schalter in Tab 1 (Taste R beim Bauen von Fundamenten -> Modus „Curve“).",
+      "Deutlicher gelber Hinweis direkt bei der Mod, dass sie dem Spiel neue Bau-Funktionen/Sachen hinzufuegt."
+    ]
+  },
+  {
     "version": "3.17.0",
     "date": "2026-12-19",
     "title": "Gebaeude auf Karte (Cartograph) & eigene Mod-Auswahlliste",
