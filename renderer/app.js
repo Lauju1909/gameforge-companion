@@ -1014,6 +1014,7 @@ async function loadSatisfactory() {
   }
 
   const fsStat = data.ficsitStatus || {};
+  lastFicsitStatus = fsStat;
   const setModStatusBadge = (toggleId, badgeId, isActive) => {
     const el = document.getElementById(toggleId);
     if (el) el.checked = Boolean(isActive);
@@ -1023,6 +1024,7 @@ async function loadSatisfactory() {
       badge.className = isActive ? 'badge-on' : 'badge-off';
     }
   };
+  setModStatusBadge('sf-cartograph', 'sf-cartograph-state', fsStat.cartographActive);
   setModStatusBadge('sf-collectiblesMap', 'sf-collectiblesMap-state', fsStat.collectiblesMapActive);
   setModStatusBadge('sf-caveSurvey', 'sf-caveSurvey-state', fsStat.caveSurveyActive);
   setModStatusBadge('sf-mapTeleport', 'sf-mapTeleport-state', fsStat.mapTeleportActive);
@@ -1063,8 +1065,8 @@ async function loadSatisfactory() {
   if (setupBtn) {
     setupBtn.textContent =
       data.modLoader?.smlInstalled || own.anyInstalled
-        ? 'Mods neu installieren / aktualisieren'
-        : 'Alle Satisfactory-Mods einrichten';
+        ? '\u2699 Mods auswaehlen / aktualisieren'
+        : '\u2699 Mods auswaehlen & einrichten';
   }
 
   // Show Mod-Update Banner automatically if installed mod is older than current version
@@ -1210,6 +1212,10 @@ document.querySelectorAll('#sftab-trainer .toggle').forEach((inp) => {
 
       // Toggle ficsit.app exploration & teleport mods
       const FICSIT_TOGGLE_MODS = {
+        'sf-cartograph': {
+          modRef: 'Cartograph',
+          label: 'Gebaeude auf der Karte (Cartograph)'
+        },
         'sf-collectiblesMap': {
           modRef: 'ViewThroughCollectibles',
           label: 'Karten-Mod (View-through Collectibles)'
@@ -1337,12 +1343,82 @@ document.getElementById('sf-open-scim-map').addEventListener('click', () => {
   showToast('SCIM Hoehlen-Karte im Browser geoeffnet (rechts unter Map Options „Caves“ aktivieren)!', 'info');
 });
 
-document.getElementById('sf-setup-all-mods').addEventListener('click', async (e) => {
-  const btn = e.currentTarget;
+let lastFicsitStatus = {};
+
+function openSfModsModal() {
+  const backdrop = document.getElementById('sf-mods-modal-backdrop');
+  const listEl = document.getElementById('sf-mods-checklist');
+  if (!backdrop || !listEl) return;
+
+  const mods = Array.isArray(lastFicsitStatus.recommendedMods) ? lastFicsitStatus.recommendedMods : [];
+  const activeMap = lastFicsitStatus.activeMap || {};
+  const anyActive = Object.values(activeMap).some(Boolean);
+
+  listEl.innerHTML = '';
+  for (const mod of mods) {
+    const isActive = Boolean(activeMap[mod.ref]);
+    const defaultChecked = anyActive ? isActive : Boolean(mod.core);
+    const row = document.createElement('label');
+    row.className = 'sf-mod-check-row';
+    const timingClass = mod.timing === 'Live im Spiel' ? 'badge-live' : 'badge-startup';
+    const activeBadge = isActive ? '<span class="badge-on">&#9679; Aktiv</span>' : '';
+    const coreBadge = mod.core ? '<span class="pill">Basis</span>' : '';
+    row.innerHTML = `
+      <input type="checkbox" class="sf-mod-checkbox" value="${mod.ref}" data-core="${mod.core ? '1' : '0'}" ${defaultChecked ? 'checked' : ''} />
+      <div>
+        <div class="sf-mod-check-title">
+          <span>${mod.name}</span>
+          ${coreBadge}
+          <span class="${timingClass}">${mod.timing || 'Vor Spielstart'}</span>
+          ${activeBadge}
+        </div>
+        <div class="sf-mod-check-desc">${mod.desc || ''}</div>
+      </div>
+    `;
+    listEl.appendChild(row);
+  }
+
+  backdrop.style.display = 'flex';
+}
+
+function closeSfModsModal() {
+  const backdrop = document.getElementById('sf-mods-modal-backdrop');
+  if (backdrop) backdrop.style.display = 'none';
+}
+
+document.getElementById('sf-setup-all-mods').addEventListener('click', () => {
+  openSfModsModal();
+});
+
+document.getElementById('sf-mods-btn-cancel').addEventListener('click', closeSfModsModal);
+document.getElementById('sf-mods-modal-backdrop').addEventListener('click', (e) => {
+  if (e.target === e.currentTarget) closeSfModsModal();
+});
+
+document.getElementById('sf-mods-select-all').addEventListener('click', () => {
+  document.querySelectorAll('.sf-mod-checkbox').forEach((cb) => { cb.checked = true; });
+});
+document.getElementById('sf-mods-select-core').addEventListener('click', () => {
+  document.querySelectorAll('.sf-mod-checkbox').forEach((cb) => { cb.checked = cb.dataset.core === '1'; });
+});
+document.getElementById('sf-mods-select-none').addEventListener('click', () => {
+  document.querySelectorAll('.sf-mod-checkbox').forEach((cb) => { cb.checked = false; });
+});
+
+document.getElementById('sf-mods-btn-install').addEventListener('click', async (e) => {
+  const selectedRefs = Array.from(document.querySelectorAll('.sf-mod-checkbox:checked')).map((cb) => cb.value);
+  closeSfModsModal();
+
+  const btn = document.getElementById('sf-setup-all-mods');
+  const installBtn = e.currentTarget;
   btn.disabled = true;
+  installBtn.disabled = true;
   const orig = btn.textContent;
   btn.textContent = 'Richte ein...';
-  startSfProgress('Starte Satisfactory Mod-Einrichtung...', '[Start] Speichere Profil & schalte Konsole (F6) frei...');
+  startSfProgress(
+    `Richte ${selectedRefs.length} ausgewaehlte Mod(s) ein...`,
+    `[Start] Ausgewaehlt: ${selectedRefs.length ? selectedRefs.join(', ') : 'Keine'}`
+  );
 
   try {
     await window.api.satisfactory.saveProfile(readSatisfactoryForm());
@@ -1350,19 +1426,8 @@ document.getElementById('sf-setup-all-mods').addEventListener('click', async (e)
     const selectedProfile = document.getElementById('sf-profile-select')?.value || 'Default';
     const sf = appSettings.satisfactory;
     const res = await window.api.satisfactory.installModPack({
-      modRefs: [
-        'ContentLib',
-        'UtilityMod',
-        'EasyCheat',
-        'ViewThroughCollectibles',
-        'PioneerCaveSurvey',
-        'MapTeleport',
-        'GamesOMGTeleport',
-        'ShortenHardDriveResearch',
-        'FlexSplines',
-        'AutoSort',
-        'Togglepack'
-      ],
+      modRefs: selectedRefs,
+      syncRecommended: true,
       categories: sf.categories,
       mode: sf.mode,
       targetPerMin: sf.targetRatePerMin,
@@ -1370,13 +1435,17 @@ document.getElementById('sf-setup-all-mods').addEventListener('click', async (e)
       profileName: selectedProfile
     });
     await loadSatisfactory();
-    showToast(`Alle Satisfactory-Mods im Profil "${selectedProfile}" eingerichtet (${res.ownModDeploy?.count || 0} eigene Rezepte aktiv)!`, 'success');
+    showToast(
+      `${selectedRefs.length} ausgewaehlte Mod(s) im Profil "${selectedProfile}" eingerichtet (${res.ownModDeploy?.count || 0} eigene Rezepte aktiv)!`,
+      'success'
+    );
   } catch (err) {
     sfProgressStep.textContent = 'Fehler bei der Einrichtung';
     sfProgressLog.textContent += `\n[FEHLER] ${err.message || 'Unbekannter Fehler'}`;
     showToast(err.message || 'Satisfactory-Mods konnten nicht eingerichtet werden.', 'error');
   } finally {
     btn.disabled = false;
+    installBtn.disabled = false;
     btn.textContent = orig;
   }
 });

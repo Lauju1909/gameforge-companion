@@ -10,58 +10,87 @@ const FICSIT_RELEASE_URL =
 const RECOMMENDED_MODS = [
   {
     ref: 'ContentLib',
-    name: 'ContentLib',
-    desc: 'Laedt unsere eigenen GameForge-Rezept-Patches fuer normale Maschinen (0 Material & 0.1s Zeit)'
+    name: 'Maschinen-Turbo & Rezepte (ContentLib)',
+    desc: 'Wofuer: Wird fuer deinen Maschinen-Turbo (Tab 2), kostenloses Bauen und kostenlose HUB/MAM-Freischaltungen gebraucht.',
+    timing: 'Vor Spielstart',
+    core: true
   },
   {
     ref: 'UtilityMod',
-    name: 'Pak Utility Mod',
-    desc: 'Aktiviert !god, !fly, !nocost, !nopower, !nofalldamage und !give im Chat'
+    name: 'Live-Cheats & Befehle (Pak Utility Mod)',
+    desc: 'Wofuer: Schaltet alle Live-Tasten frei (Alt+F1 bis Alt+F6: Kostenlos bauen, God-Mode, Fliegen, Kein Strom, Weltkarte aufdecken, Item-Spawner).',
+    timing: 'Live im Spiel',
+    core: true
   },
   {
     ref: 'EasyCheat',
-    name: 'EasyCheat',
-    desc: 'In-Game Cheat-Menue, Item-Spawner & God-Mode'
+    name: 'In-Game Cheat-Menue (EasyCheat)',
+    desc: 'Wofuer: Oeffnet direkt im Spiel ein zusaetzliches Cheat-Menue (im Chat /c w tippen) fuer Items, Tageszeit und Teleport.',
+    timing: 'Live im Spiel',
+    core: true
+  },
+  {
+    ref: 'Cartograph',
+    name: 'Gebaude & Fabriken auf der Karte (Cartograph)',
+    desc: 'Wofuer: Zeigt alle deine gebauten Fabriken, Maschinen, Fundamente und Foerderbaender direkt auf der In-Game-Karte (M) an.',
+    timing: 'Vor Spielstart',
+    core: false
   },
   {
     ref: 'ViewThroughCollectibles',
-    name: 'View-through Collectibles (Karten-Radar)',
-    desc: 'Zeigt Somersloops, Mercer-Sphaeren, Kraftschnecken & Absturzstellen (Festplatten) auf der Karte, dem Kompass und durch Waende an'
+    name: 'Schnecken, Somersloops & Festplatten sehen',
+    desc: 'Wofuer: Zeigt Kraftschnecken, Somersloops, Mercer-Sphaeren & Absturzstellen auf der Karte (M), dem Kompass und durch Waende an.',
+    timing: 'Vor Spielstart',
+    core: false
   },
   {
     ref: 'PioneerCaveSurvey',
-    name: 'Pioneer Cave Survey (Hoehlen-Scanner)',
-    desc: 'Fuegt ca. 150 Hoehleneingaenge zum Objekt-Scanner hinzu (piept immer schneller in der Naehe eines Eingangs)'
+    name: 'Hoehleneingaenge mit Scanner finden',
+    desc: 'Wofuer: Dein Objekt-Scanner piept in der Naehe von ca. 150 Hoehleneingaengen immer schneller (im MAM unter „Caving“ freischalten).',
+    timing: 'Vor Spielstart',
+    core: false
   },
   {
     ref: 'MapTeleport',
-    name: 'Map Teleport (Karten-Klick-Teleport)',
-    desc: 'Karte (M) oeffnen und mit Shift + Linksklick (oder Strg + Klick) auf eine aufgedeckte Stelle teleportieren'
+    name: 'Auf Karte klicken & hinteleportieren',
+    desc: 'Wofuer: Karte (M) oeffnen und mit Shift + Linksklick auf eine aufgedeckte Stelle klicken, um direkt dorthin zu teleportieren.',
+    timing: 'Vor Spielstart',
+    core: false
   },
   {
     ref: 'GamesOMGTeleport',
-    name: 'Schnecken- & Fundort-Teleporter (F9)',
-    desc: 'Druecke F9 fuer jede Schnecke, Somersloop, Mercer-Sphaere & Festplatte – anklicken und exakt daneben stehen (F10 = zurueck)'
+    name: 'Schnecken- & Hoehlen-Teleporter (F9)',
+    desc: 'Wofuer: Im Spiel F9 druecken, eine Schnecke, Somersloop oder Festplatte anklicken und sofort daneben stehen (auch in Hoehlen; F10 = zurueck).',
+    timing: 'Vor Spielstart',
+    core: false
   },
   {
     ref: 'ShortenHardDriveResearch',
-    name: 'Festplatten-Forschung verkuerzen',
-    desc: 'Verkuerzt die Festplatten-Analyse in der MAM (z. B. auf wenige Sekunden statt 10 Minuten)'
+    name: 'Festplatten-Analyse verkuerzen',
+    desc: 'Wofuer: Verkuerzt die 10-Minuten-Wartezeit bei Festplatten in der MAM (unter ESC -> Optionen -> Mods bis auf „sofort“ einstellbar).',
+    timing: 'Vor Spielstart',
+    core: false
   },
   {
     ref: 'FlexSplines',
-    name: 'Laengere Baender & Rohre (Flex Splines)',
-    desc: 'Erlaubt deutlich laengere und flexiblere Foerderbaender, Rohre, Gleise, Stromleitungen & Hypertubes'
+    name: 'Laengere Foerderbaender & Rohre (Flex Splines)',
+    desc: 'Wofuer: Erlaubt viel laengere Foerderbaender, Rohre, Gleise, Stromleitungen & Hypertubes am Stueck.',
+    timing: 'Vor Spielstart',
+    core: false
   },
   {
     ref: 'AutoSort',
-    name: 'Inventar automatisch sortieren (Auto-Sort)',
-    desc: 'Sortiert dein Inventar automatisch jedes Mal sauber, wenn du es oeffnest'
+    name: 'Inventar automatisch aufraeumen (Auto-Sort)',
+    desc: 'Wofuer: Sortiert dein Inventar automatisch jedes Mal sauber, sobald du es oeffnest.',
+    timing: 'Vor Spielstart',
+    core: false
   },
   {
     ref: 'Togglepack',
     name: 'Jetpack & Hoverpack per Taste wechseln',
-    desc: 'Wechselt mit nur einer Taste sofort zwischen Jetpack und Hoverpack hin und her'
+    desc: 'Wofuer: Wechselt mit nur einer Taste sofort zwischen Jetpack und Hoverpack hin und her.',
+    timing: 'Vor Spielstart',
+    core: false
   }
 ];
 
@@ -204,7 +233,7 @@ function runCliStreaming(binPath, args, onLine = () => {}) {
 }
 
 // SMM-safe: preserves user's active profile & all other existing mods!
-function updateFicsitProfile(modRefs, profileName = 'Default', enabled = true) {
+function updateFicsitProfile(modRefs, profileName = 'Default', enabled = true, syncRecommended = false) {
   const cfgDir = getFicsitConfigDir();
   fs.mkdirSync(cfgDir, { recursive: true });
   const profilesPath = path.join(cfgDir, 'profiles.json');
@@ -227,6 +256,15 @@ function updateFicsitProfile(modRefs, profileName = 'Default', enabled = true) {
 
   // Always clean legacy invalid mod reference if present
   delete data.profiles[profileName].mods.ItemDispenser;
+
+  if (syncRecommended && enabled) {
+    const selectedSet = new Set(modRefs);
+    for (const rec of RECOMMENDED_MODS) {
+      if (!selectedSet.has(rec.ref) && data.profiles[profileName].mods[rec.ref]) {
+        data.profiles[profileName].mods[rec.ref].enabled = false;
+      }
+    }
+  }
 
   for (const ref of modRefs) {
     if (enabled) {
@@ -321,6 +359,7 @@ async function getStatus(userDataDir, installDir = null) {
     profiles: prof.profiles,
     vanillaMode,
     collectiblesMapActive: isModActive('ViewThroughCollectibles'),
+    cartographActive: isModActive('Cartograph'),
     caveSurveyActive: isModActive('PioneerCaveSurvey'),
     mapTeleportActive: isModActive('MapTeleport'),
     itemTeleportActive: isModActive('GamesOMGTeleport'),
@@ -328,6 +367,7 @@ async function getStatus(userDataDir, installDir = null) {
     flexSplinesActive: isModActive('FlexSplines'),
     autoSortActive: isModActive('AutoSort'),
     togglepackActive: isModActive('Togglepack'),
+    activeMap: Object.fromEntries(RECOMMENDED_MODS.map((m) => [m.ref, isModActive(m.ref)])),
     recommendedMods: RECOMMENDED_MODS
   };
 }
@@ -337,7 +377,8 @@ async function installModPack(
   modRefs = ['ContentLib', 'UtilityMod', 'EasyCheat'],
   installDir = null,
   emit = () => {},
-  requestedProfile = null
+  requestedProfile = null,
+  syncRecommended = false
 ) {
   if (!installDir || !fs.existsSync(installDir)) {
     throw new Error(
@@ -392,7 +433,7 @@ async function installModPack(
     step: `Aktualisiere Profil "${activeProfile}" (${modRefs.join(', ')})...`,
     log: `[Profil] Aktiviere ${modRefs.join(', ')} in "${activeProfile}"`
   });
-  updateFicsitProfile(modRefs, activeProfile, true);
+  updateFicsitProfile(modRefs, activeProfile, true, syncRecommended);
 
   push({
     percent: 68,

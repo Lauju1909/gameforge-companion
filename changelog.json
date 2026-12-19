@@ -1,5 +1,15 @@
 [
   {
+    "version": "3.17.0",
+    "date": "2026-12-19",
+    "title": "Gebaeude auf Karte (Cartograph) & eigene Mod-Auswahlliste",
+    "changes": [
+      "Neue Mod „Gebaeude & Fabriken auf der Karte sehen“ (Cartograph): Zeigt alle gebauten Fabriken, Maschinen & Foerderbaender direkt auf der In-Game-Karte (M) an.",
+      "Neue Mod-Auswahlliste beim Einrichten: Statt blind alle Mods zu installieren, siehst du jetzt eine Liste mit Haekchen und klarer Erklaerung, wofuer man jede Mod braucht (inkl. „Alle“, „Nur Basis“ & „Keine“).",
+      "Jede Mod bleibt zusaetzlich auch direkt in Tab 1 einzeln per 1-Klick-Schalter AN/AUS schaltbar."
+    ]
+  },
+  {
     "version": "3.16.0",
     "date": "2026-12-13",
     "title": "Fehler behoben & komplett einsteigerfreundlich gemacht",
