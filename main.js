@@ -741,7 +741,16 @@ ipcMain.handle('satisfactory:toggleMod', async (_event, payload = {}) => {
       mainWindow.webContents.send('satisfactory:installProgress', p);
     }
   };
-  const res = await ficsit.toggleSingleMod(app.getPath('userData'), modRef, enabled, installDir, emit, profileName);
+  const removeFromProfile = Boolean(payload?.removeFromProfile);
+  const res = await ficsit.toggleSingleMod(
+    app.getPath('userData'),
+    modRef,
+    enabled,
+    installDir,
+    emit,
+    profileName,
+    removeFromProfile
+  );
   diagnostics.recordAction('satisfactory:toggleMod', { modRef, enabled }, { success: res.success, profile: res.profile });
   return res;
 });

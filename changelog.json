@@ -1,5 +1,14 @@
 [
   {
+    "version": "3.21.0",
+    "date": "2026-12-19",
+    "title": "Mods direkt unter „Installierte Mods“ komplett deinstallieren",
+    "changes": [
+      "Bei allen 3 Spielen (Satisfactory, Factorio, RimWorld) gibt es jetzt unter „Installierte Mods“ bei jeder Mod den klaren „Deinstallieren“-Button.",
+      "Bei Satisfactory entfernt „Deinstallieren“ die Mod jetzt sauber sowohl aus dem Spielordner als auch aus dem aktiven Mod-Profil (inkl. Erkennung zusaetzlicher Mods im Mods-Ordner)."
+    ]
+  },
+  {
     "version": "3.20.0",
     "date": "2026-12-19",
     "title": "Klare 3-Bereiche-Ansicht bei jedem Spiel: Cheats, Installiert & Nicht installiert",

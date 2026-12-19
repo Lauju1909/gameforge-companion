@@ -1230,14 +1230,18 @@ function renderSfModSections(fsStat) {
 
   const mods = Array.isArray(fsStat.recommendedMods) ? fsStat.recommendedMods : [];
   const modDetails = fsStat.modDetails || {};
-  const installedMods = mods.filter((m) => Boolean(modDetails[m.ref]?.installed));
+  const extraInstalled = Array.isArray(fsStat.extraInstalledMods) ? fsStat.extraInstalledMods : [];
+  const installedMods = [
+    ...mods.filter((m) => Boolean(modDetails[m.ref]?.installed)),
+    ...extraInstalled
+  ];
   const uninstalledMods = mods.filter((m) => !modDetails[m.ref]?.installed);
 
   if (installedCnt) installedCnt.textContent = `${installedMods.length} installiert`;
   if (uninstalledCnt) uninstalledCnt.textContent = `${uninstalledMods.length} verfuegbar`;
 
   const buildRow = (mod, isInstalled) => {
-    const inProfile = Boolean(modDetails[mod.ref]?.inProfile);
+    const inProfile = typeof mod.inProfile === 'boolean' ? mod.inProfile : Boolean(modDetails[mod.ref]?.inProfile);
     const row = document.createElement('div');
     row.className = 'trainer-row';
     row.style.cursor = 'default';
@@ -1247,7 +1251,7 @@ function renderSfModSections(fsStat) {
       : '<span class="badge-off">Nicht im Profil</span>';
     const coreBadge = mod.core ? '<span class="pill">Basis</span>' : '';
     const warnHtml = mod.warning ? `<div class="sf-mod-check-warning">&#9888; ${mod.warning}</div>` : '';
-    const btnText = isInstalled ? 'Entfernen' : 'Installieren';
+    const btnText = isInstalled ? 'Deinstallieren' : 'Installieren';
     const btnClass = isInstalled ? 'btn btn-danger btn-sm' : 'btn btn-primary btn-sm';
     row.innerHTML = `
       <div class="trainer-meta">
@@ -1270,16 +1274,21 @@ function renderSfModSections(fsStat) {
       const selectedProfile = document.getElementById('sf-profile-select')?.value || 'Default';
       btn.disabled = true;
       startSfProgress(
-        enable ? `Installiere ${mod.name}...` : `Entferne ${mod.name}...`,
-        `[ficsit.app] ${mod.ref} -> ${enable ? 'AN' : 'AUS'}`
+        enable ? `Installiere ${mod.name}...` : `Deinstalliere ${mod.name}...`,
+        `[ficsit.app] ${mod.ref} -> ${enable ? 'Installieren' : 'Deinstallieren'}`
       );
       try {
-        await window.api.satisfactory.toggleMod({ modRef: mod.ref, enabled: enable, profileName: selectedProfile });
+        await window.api.satisfactory.toggleMod({
+          modRef: mod.ref,
+          enabled: enable,
+          profileName: selectedProfile,
+          removeFromProfile: !enable
+        });
         await loadSatisfactory();
         showToast(
           enable
             ? `${mod.name} installiert! (Wirkt ab dem naechsten Spielstart)`
-            : `${mod.name} entfernt!`,
+            : `${mod.name} komplett deinstalliert!`,
           'success'
         );
       } catch (err) {
@@ -1864,7 +1873,7 @@ function renderFactorioStatus(status) {
             <div class="trainer-desc">Schaltet alle Factorio-Cheats frei (God-Mode, Cheat-Mode, Sofort-Crafting, Mega-Reichweite, Tech-Tree, Unendliche Maschinen, Kisten fuellen).</div>
           </div>
         </div>
-        <button type="button" class="btn ${isInstalled ? 'btn-danger' : 'btn-primary'} btn-sm" id="fac-mod-toggle-action">${isInstalled ? 'Entfernen' : 'Installieren'}</button>
+        <button type="button" class="btn ${isInstalled ? 'btn-danger' : 'btn-primary'} btn-sm" id="fac-mod-toggle-action">${isInstalled ? 'Deinstallieren' : 'Installieren'}</button>
       </div>
     `;
     facInstEl.innerHTML = isInstalled ? cardHtml : '<div class="empty-state">Noch keine Mod installiert &ndash; rechts installieren!</div>';
@@ -2034,7 +2043,7 @@ async function loadRimworld() {
             <div class="trainer-desc">Riesige Item-Stapel &amp; Sofort-Crafting (wird automatisch in <code>ModsConfig.xml</code> aktiviert).</div>
           </div>
         </div>
-        <button type="button" class="btn ${rwInstalled ? 'btn-danger' : 'btn-primary'} btn-sm" id="rw-mod-toggle-action">${rwInstalled ? 'Entfernen' : 'Installieren'}</button>
+        <button type="button" class="btn ${rwInstalled ? 'btn-danger' : 'btn-primary'} btn-sm" id="rw-mod-toggle-action">${rwInstalled ? 'Deinstallieren' : 'Installieren'}</button>
       </div>
     `;
     rwInstEl.innerHTML = rwInstalled ? rwCardHtml : '<div class="empty-state">Noch keine Mod installiert &ndash; rechts installieren!</div>';

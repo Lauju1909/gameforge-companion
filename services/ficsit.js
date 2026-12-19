@@ -241,7 +241,13 @@ function runCliStreaming(binPath, args, onLine = () => {}) {
 }
 
 // SMM-safe: preserves user's active profile & all other existing mods!
-function updateFicsitProfile(modRefs, profileName = 'Default', enabled = true, syncRecommended = false) {
+function updateFicsitProfile(
+  modRefs,
+  profileName = 'Default',
+  enabled = true,
+  syncRecommended = false,
+  removeFromProfile = false
+) {
   const cfgDir = getFicsitConfigDir();
   fs.mkdirSync(cfgDir, { recursive: true });
   const profilesPath = path.join(cfgDir, 'profiles.json');
@@ -277,6 +283,8 @@ function updateFicsitProfile(modRefs, profileName = 'Default', enabled = true, s
   for (const ref of modRefs) {
     if (enabled) {
       data.profiles[profileName].mods[ref] = { version: '>=0.0.0', enabled: true };
+    } else if (removeFromProfile) {
+      delete data.profiles[profileName].mods[ref];
     } else if (data.profiles[profileName].mods[ref]) {
       data.profiles[profileName].mods[ref].enabled = false;
     }
@@ -364,6 +372,24 @@ async function getStatus(userDataDir, installDir = null) {
     };
   }
   const isModActive = (modRef) => Boolean(modDetails[modRef]?.active);
+  const knownRefs = new Set(RECOMMENDED_MODS.map((m) => m.ref));
+  const extraInstalledMods = [];
+  if (!vanillaMode && installDir) {
+    const modsRoot = path.join(installDir, 'FactoryGame', 'Mods');
+    if (fs.existsSync(modsRoot)) {
+      for (const entry of fs.readdirSync(modsRoot, { withFileTypes: true })) {
+        if (!entry.isDirectory()) continue;
+        if (entry.name === 'SML' || entry.name === 'GameForgeOwnMod' || knownRefs.has(entry.name)) continue;
+        extraInstalledMods.push({
+          ref: entry.name,
+          name: entry.name,
+          desc: 'Manuell oder ueber Mod-Manager installierte Mod',
+          timing: 'Vor Spielstart',
+          inProfile: Boolean(profileMods[entry.name]?.enabled)
+        });
+      }
+    }
+  }
   return {
     cliInstalled: fs.existsSync(binPath),
     binPath,
@@ -382,6 +408,7 @@ async function getStatus(userDataDir, installDir = null) {
     autoSortActive: isModActive('AutoSort'),
     togglepackActive: isModActive('Togglepack'),
     modDetails,
+    extraInstalledMods,
     activeMap: Object.fromEntries(RECOMMENDED_MODS.map((m) => [m.ref, isModActive(m.ref)])),
     recommendedMods: RECOMMENDED_MODS
   };
@@ -524,7 +551,8 @@ async function toggleSingleMod(
   enabled = true,
   installDir = null,
   emit = () => {},
-  requestedProfile = null
+  requestedProfile = null,
+  removeFromProfile = false
 ) {
   if (!installDir || !fs.existsSync(installDir)) {
     throw new Error(
@@ -567,24 +595,34 @@ async function toggleSingleMod(
     percent: 64,
     step: enabled
       ? `Aktiviere "${cleanRef}" im Profil "${activeProfile}"...`
-      : `Deaktiviere "${cleanRef}" im Profil "${activeProfile}"...`,
-    log: `[Profil] ${cleanRef} -> ${enabled ? 'AN' : 'AUS'} (${activeProfile})`
+      : `Deinstalliere "${cleanRef}" aus Profil "${activeProfile}"...`,
+    log: `[Profil] ${cleanRef} -> ${enabled ? 'AN' : removeFromProfile ? 'ENTFERNT' : 'AUS'} (${activeProfile})`
   });
-  updateFicsitProfile([cleanRef], activeProfile, enabled);
+  updateFicsitProfile([cleanRef], activeProfile, enabled, false, removeFromProfile);
 
   push({
     percent: 76,
-    step: enabled ? `Lade & installiere ${cleanRef} von ficsit.app...` : `Entferne ${cleanRef} sauber...`,
+    step: enabled ? `Lade & installiere ${cleanRef} von ficsit.app...` : `Deinstalliere ${cleanRef} sauber...`,
     log: '[Apply] Starte ficsit apply...'
   });
   await runCliStreaming(binPath, ['apply'], (line) => {
     push({ percent: 90, step: 'Aktualisiere Mods in FactoryGame\\Mods...', log: line });
   });
 
+  if (!enabled && cleanRef !== 'SML' && cleanRef !== 'GameForgeOwnMod') {
+    const leftoverDir = path.join(installDir, 'FactoryGame', 'Mods', cleanRef);
+    if (fs.existsSync(leftoverDir)) {
+      try {
+        fs.rmSync(leftoverDir, { recursive: true, force: true });
+        push({ percent: 95, step: `Restordner ${cleanRef} bereinigt.`, log: `[Cleanup] ${leftoverDir} entfernt` });
+      } catch {}
+    }
+  }
+
   push({
     percent: 100,
-    step: enabled ? `${cleanRef} ist jetzt aktiv!` : `${cleanRef} wurde sauber deaktiviert!`,
-    log: `[OK] ${cleanRef} -> ${enabled ? 'aktiv' : 'aus'}`
+    step: enabled ? `${cleanRef} ist jetzt aktiv!` : `${cleanRef} wurde sauber deinstalliert!`,
+    log: `[OK] ${cleanRef} -> ${enabled ? 'aktiv' : 'deinstalliert'}`
   });
 
   return { success: true, modRef: cleanRef, enabled, profile: activeProfile, logs };
