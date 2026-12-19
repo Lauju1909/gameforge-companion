@@ -680,6 +680,7 @@ ipcMain.handle('satisfactory:installModPack', async (_event, payload) => {
         'GamesOMGTeleport',
         'ShortenHardDriveResearch',
         'FlexSplines',
+        'CurveBuilder',
         'AutoSort',
         'Togglepack'
       ];

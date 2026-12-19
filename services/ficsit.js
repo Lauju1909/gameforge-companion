@@ -79,6 +79,14 @@ const RECOMMENDED_MODS = [
     core: false
   },
   {
+    ref: 'CurveBuilder',
+    name: 'Kurven & Kreise bauen (Curve Builder)',
+    desc: 'Wofuer: Beim Bauen von Fundamenten Taste R druecken und „Curve“ waehlen, um runde Kurven & Kreise zu ziehen.',
+    warning: 'Hinweis: Fuegt dem Spiel neue Bau-Funktionen/Sachen hinzu (nach grossen Spiel-Updates ggf. kurz pausiert, bis die Mod aktualisiert ist).',
+    timing: 'Vor Spielstart',
+    core: false
+  },
+  {
     ref: 'AutoSort',
     name: 'Inventar automatisch aufraeumen (Auto-Sort)',
     desc: 'Wofuer: Sortiert dein Inventar automatisch jedes Mal sauber, sobald du es oeffnest.',
@@ -365,6 +373,7 @@ async function getStatus(userDataDir, installDir = null) {
     itemTeleportActive: isModActive('GamesOMGTeleport'),
     shortHardDriveActive: isModActive('ShortenHardDriveResearch'),
     flexSplinesActive: isModActive('FlexSplines'),
+    curveBuilderActive: isModActive('CurveBuilder'),
     autoSortActive: isModActive('AutoSort'),
     togglepackActive: isModActive('Togglepack'),
     activeMap: Object.fromEntries(RECOMMENDED_MODS.map((m) => [m.ref, isModActive(m.ref)])),
