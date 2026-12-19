@@ -1,5 +1,15 @@
 [
   {
+    "version": "3.20.0",
+    "date": "2026-12-19",
+    "title": "Klare 3-Bereiche-Ansicht bei jedem Spiel: Cheats, Installiert & Nicht installiert",
+    "changes": [
+      "Bei Satisfactory, Factorio und RimWorld sind jetzt alle Funktionen sauber in 3 Bereiche aufgeteilt: 1. Cheats, 2. Installierte Mods, 3. Nicht installierte Mods.",
+      "Unter „Nicht installierte Mods“ stehen automatisch alle Mods zum 1-Klick-Installieren bereit (inkl. Beschreibung, wofuer man sie braucht).",
+      "Auch bei Factorio lassen sich Cheats jetzt nur noch aktivieren, wenn die Factorio-Mod wirklich installiert ist (sonst erscheint die Warnung „Mod nicht installiert“)."
+    ]
+  },
+  {
     "version": "3.19.0",
     "date": "2026-12-19",
     "title": "Klarer Mod-Status (Installiert / Im Profil) & Cheat-Schutz",
