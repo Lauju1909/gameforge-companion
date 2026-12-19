@@ -1,5 +1,14 @@
 [
   {
+    "version": "3.22.0",
+    "date": "2026-12-19",
+    "title": "Fehler behoben: Installierte Mods werden jetzt exakt ueber Lockfile & Ordner erkannt",
+    "changes": [
+      "Fehler behoben, durch den über den Mod-Manager installierte Mods (wie ContentLib, Pak Utility Mod und EasyCheat in default-lock.json) faelschlicherweise unter „Nicht installierte Mods“ standen.",
+      "Die App prueft jetzt sowohl die Mod-Ordner als auch die Lock-Dateien (z. B. default-lock.json) – damit landen nur wirklich installierte Mods unter „Installiert“ und alle uebrigen unter „Nicht installiert“."
+    ]
+  },
+  {
     "version": "3.21.0",
     "date": "2026-12-19",
     "title": "Mods direkt unter „Installierte Mods“ komplett deinstallieren",
