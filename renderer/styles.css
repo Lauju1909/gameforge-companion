@@ -1715,3 +1715,30 @@ body.high-contrast .toggle:checked::after {
   margin-top: 4px;
   line-height: 1.4;
 }
+
+.badge-mod-missing {
+  display: inline-block;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(239, 68, 68, 0.18);
+  border: 1px solid rgba(239, 68, 68, 0.55);
+  color: #fca5a5;
+}
+
+.badge-profile-on {
+  display: inline-block;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(59, 130, 246, 0.16);
+  border: 1px solid rgba(59, 130, 246, 0.45);
+  color: #93c5fd;
+}
+
+.trainer-row.is-mod-missing {
+  opacity: 0.65;
+  border-color: rgba(239, 68, 68, 0.35);
+}

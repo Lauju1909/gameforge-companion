@@ -351,14 +351,19 @@ async function getStatus(userDataDir, installDir = null) {
   const profilesData = readJsonSafe(path.join(getFicsitConfigDir(), 'profiles.json'));
   const profileMods = profilesData?.profiles?.[activeProfile]?.mods || {};
   const vanillaMode = Boolean(existing?.vanilla);
-  const isModActive = (modRef) => {
-    if (vanillaMode) return false;
-    const inProfile = Boolean(profileMods[modRef]?.enabled);
-    const inFolder = Boolean(
-      installDir && fs.existsSync(path.join(installDir, 'FactoryGame', 'Mods', modRef))
+  const modDetails = {};
+  for (const m of RECOMMENDED_MODS) {
+    const installed = Boolean(
+      !vanillaMode && installDir && fs.existsSync(path.join(installDir, 'FactoryGame', 'Mods', m.ref))
     );
-    return inProfile || inFolder;
-  };
+    const inProfile = Boolean(profileMods[m.ref]?.enabled);
+    modDetails[m.ref] = {
+      installed,
+      inProfile,
+      active: !vanillaMode && (installed || inProfile)
+    };
+  }
+  const isModActive = (modRef) => Boolean(modDetails[modRef]?.active);
   return {
     cliInstalled: fs.existsSync(binPath),
     binPath,
@@ -376,6 +381,7 @@ async function getStatus(userDataDir, installDir = null) {
     curveBuilderActive: isModActive('CurveBuilder'),
     autoSortActive: isModActive('AutoSort'),
     togglepackActive: isModActive('Togglepack'),
+    modDetails,
     activeMap: Object.fromEntries(RECOMMENDED_MODS.map((m) => [m.ref, isModActive(m.ref)])),
     recommendedMods: RECOMMENDED_MODS
   };

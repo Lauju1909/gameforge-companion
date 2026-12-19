@@ -173,6 +173,11 @@ window.api.hotkeys.onTriggered(({ slot, label }) => {
   if (!activePanel) return;
   const checkbox = activePanel.querySelector(`input[data-hotkey-slot="${slot}"]`);
   if (!checkbox) return;
+  if (checkbox.disabled) {
+    const reqMod = checkbox.dataset.requiresMod || 'Mod';
+    showToast(`[${label}] Nicht moeglich: Mod „${reqMod}“ ist nicht installiert!`, 'error');
+    return;
+  }
 
   checkbox.checked = !checkbox.checked;
   checkbox.dispatchEvent(new Event('change', { bubbles: true }));
@@ -1015,25 +1020,67 @@ async function loadSatisfactory() {
 
   const fsStat = data.ficsitStatus || {};
   lastFicsitStatus = fsStat;
-  const setModStatusBadge = (toggleId, badgeId, isActive) => {
+  const modDetails = fsStat.modDetails || {};
+  const formatModBadge = (toggleId, badgeId, modRef) => {
     const el = document.getElementById(toggleId);
-    if (el) el.checked = Boolean(isActive);
+    const info = modDetails[modRef] || {};
+    const isInstalled = Boolean(info.installed);
+    const inProfile = Boolean(info.inProfile);
+    if (el) el.checked = isInstalled || inProfile;
     const badge = document.getElementById(badgeId);
     if (badge) {
-      badge.textContent = isActive ? '\u25cf AN (Aktiv)' : '\u25cb AUS';
-      badge.className = isActive ? 'badge-on' : 'badge-off';
+      if (isInstalled && inProfile) {
+        badge.textContent = '\u25cf Installiert (im Profil)';
+        badge.className = 'badge-on';
+      } else if (isInstalled) {
+        badge.textContent = '\u25cf Installiert';
+        badge.className = 'badge-on';
+      } else if (inProfile) {
+        badge.textContent = '\u25cb Nur im Profil (noch nicht installiert)';
+        badge.className = 'badge-profile-on';
+      } else {
+        badge.textContent = '\u25cb Nicht installiert';
+        badge.className = 'badge-off';
+      }
     }
   };
-  setModStatusBadge('sf-cartograph', 'sf-cartograph-state', fsStat.cartographActive);
-  setModStatusBadge('sf-collectiblesMap', 'sf-collectiblesMap-state', fsStat.collectiblesMapActive);
-  setModStatusBadge('sf-caveSurvey', 'sf-caveSurvey-state', fsStat.caveSurveyActive);
-  setModStatusBadge('sf-mapTeleport', 'sf-mapTeleport-state', fsStat.mapTeleportActive);
-  setModStatusBadge('sf-itemTeleport', 'sf-itemTeleport-state', fsStat.itemTeleportActive);
-  setModStatusBadge('sf-shortHardDrive', 'sf-shortHardDrive-state', fsStat.shortHardDriveActive);
-  setModStatusBadge('sf-flexSplines', 'sf-flexSplines-state', fsStat.flexSplinesActive);
-  setModStatusBadge('sf-curveBuilder', 'sf-curveBuilder-state', fsStat.curveBuilderActive);
-  setModStatusBadge('sf-autoSort', 'sf-autoSort-state', fsStat.autoSortActive);
-  setModStatusBadge('sf-togglepack', 'sf-togglepack-state', fsStat.togglepackActive);
+  formatModBadge('sf-cartograph', 'sf-cartograph-state', 'Cartograph');
+  formatModBadge('sf-collectiblesMap', 'sf-collectiblesMap-state', 'ViewThroughCollectibles');
+  formatModBadge('sf-caveSurvey', 'sf-caveSurvey-state', 'PioneerCaveSurvey');
+  formatModBadge('sf-mapTeleport', 'sf-mapTeleport-state', 'MapTeleport');
+  formatModBadge('sf-itemTeleport', 'sf-itemTeleport-state', 'GamesOMGTeleport');
+  formatModBadge('sf-shortHardDrive', 'sf-shortHardDrive-state', 'ShortenHardDriveResearch');
+  formatModBadge('sf-flexSplines', 'sf-flexSplines-state', 'FlexSplines');
+  formatModBadge('sf-curveBuilder', 'sf-curveBuilder-state', 'CurveBuilder');
+  formatModBadge('sf-autoSort', 'sf-autoSort-state', 'AutoSort');
+  formatModBadge('sf-togglepack', 'sf-togglepack-state', 'Togglepack');
+
+  // Block & warn on cheats whose required mod is not installed
+  const hasModMeta = Object.keys(modDetails).length > 0;
+  document.querySelectorAll('#sftab-trainer input[data-requires-mod]').forEach((inp) => {
+    const reqMod = inp.dataset.requiresMod;
+    const installed = hasModMeta ? Boolean(modDetails[reqMod]?.installed) : true;
+    inp.disabled = !installed;
+    const row = inp.closest('.trainer-row');
+    if (row) row.classList.toggle('is-mod-missing', !installed);
+    const warnEl = document.getElementById(`${inp.id}-warn`);
+    if (warnEl) {
+      warnEl.style.display = installed ? 'none' : 'inline-block';
+      warnEl.textContent = `\u26a0 Mod nicht installiert (${reqMod})`;
+    }
+  });
+  const clearFowBtn = document.getElementById('sf-clear-fow');
+  const clearFowWarn = document.getElementById('sf-clear-fow-warn');
+  const utilityInstalled = hasModMeta ? Boolean(modDetails.UtilityMod?.installed) : true;
+  if (clearFowBtn) {
+    clearFowBtn.disabled = !utilityInstalled;
+    const row = clearFowBtn.closest('.trainer-row');
+    if (row) row.classList.toggle('is-mod-missing', !utilityInstalled);
+  }
+  if (clearFowWarn) {
+    clearFowWarn.style.display = utilityInstalled ? 'none' : 'inline-block';
+    clearFowWarn.textContent = '\u26a0 Mod nicht installiert (UtilityMod)';
+  }
   if (fsStat.vanillaMode) {
     document.getElementById('sf-sml-state').textContent = 'Vanilla-Modus (Alle Mods aus)';
   } else if (data.modLoader?.smlInstalled) {
@@ -1356,17 +1403,24 @@ function openSfModsModal() {
   if (!backdrop || !listEl) return;
 
   const mods = Array.isArray(lastFicsitStatus.recommendedMods) ? lastFicsitStatus.recommendedMods : [];
-  const activeMap = lastFicsitStatus.activeMap || {};
-  const anyActive = Object.values(activeMap).some(Boolean);
+  const modDetails = lastFicsitStatus.modDetails || {};
+  const anyActive = Object.values(modDetails).some((d) => d.installed || d.inProfile);
 
   listEl.innerHTML = '';
   for (const mod of mods) {
-    const isActive = Boolean(activeMap[mod.ref]);
-    const defaultChecked = anyActive ? isActive : Boolean(mod.core);
+    const info = modDetails[mod.ref] || {};
+    const isInstalled = Boolean(info.installed);
+    const inProfile = Boolean(info.inProfile);
+    const defaultChecked = anyActive ? (isInstalled || inProfile) : Boolean(mod.core);
     const row = document.createElement('label');
     row.className = 'sf-mod-check-row';
     const timingClass = mod.timing === 'Live im Spiel' ? 'badge-live' : 'badge-startup';
-    const activeBadge = isActive ? '<span class="badge-on">&#9679; Aktiv</span>' : '';
+    const installedBadge = isInstalled
+      ? '<span class="badge-on">&#9679; Installiert</span>'
+      : '<span class="badge-off">&#9675; Nicht installiert</span>';
+    const profileBadge = inProfile
+      ? '<span class="badge-profile-on">Im Profil</span>'
+      : '';
     const coreBadge = mod.core ? '<span class="pill">Basis</span>' : '';
     const warnHtml = mod.warning ? `<div class="sf-mod-check-warning">&#9888; ${mod.warning}</div>` : '';
     row.innerHTML = `
@@ -1376,7 +1430,8 @@ function openSfModsModal() {
           <span>${mod.name}</span>
           ${coreBadge}
           <span class="${timingClass}">${mod.timing || 'Vor Spielstart'}</span>
-          ${activeBadge}
+          ${installedBadge}
+          ${profileBadge}
         </div>
         <div class="sf-mod-check-desc">${mod.desc || ''}</div>
         ${warnHtml}

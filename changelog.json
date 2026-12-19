@@ -1,5 +1,14 @@
 [
   {
+    "version": "3.19.0",
+    "date": "2026-12-19",
+    "title": "Klarer Mod-Status (Installiert / Im Profil) & Cheat-Schutz",
+    "changes": [
+      "Bei jeder Mod in der Auswahlliste und in Tab 1 steht jetzt genau dabei: „Installiert“, „Nicht installiert“ und „Im Profil“.",
+      "Cheats in Tab 1 (z. B. Kostenlos bauen, God-Mode, Fliegen, Weltkarte aufdecken, Maschinen-Turbo), deren benoetigte Mod nicht installiert ist, lassen sich nicht mehr versehentlich einschalten und zeigen direkt die rote Warnung „Mod nicht installiert“."
+    ]
+  },
+  {
     "version": "3.18.0",
     "date": "2026-12-19",
     "title": "Curve Builder (Kurven & Kreise bauen) mit Hinweis",
