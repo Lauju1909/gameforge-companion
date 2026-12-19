@@ -391,15 +391,17 @@ async function getStatus(userDataDir, installDir = null) {
     };
   }
   const isModActive = (modRef) => Boolean(modDetails[modRef]?.active);
-  const knownRefs = new Set(RECOMMENDED_MODS.map((m) => m.ref));
+  const knownRefsLower = new Set(RECOMMENDED_MODS.map((m) => m.ref.toLowerCase()));
+  const ignoredFoldersLower = new Set(['sml', 'gameforgeownmod', 'gamefeatures']);
   const extraMap = new Map();
   if (!vanillaMode && installDir) {
     const modsRoot = path.join(installDir, 'FactoryGame', 'Mods');
     if (fs.existsSync(modsRoot)) {
       for (const entry of fs.readdirSync(modsRoot, { withFileTypes: true })) {
         if (!entry.isDirectory()) continue;
-        if (entry.name === 'SML' || entry.name === 'GameForgeOwnMod' || knownRefs.has(entry.name)) continue;
-        extraMap.set(entry.name, {
+        const lower = entry.name.toLowerCase();
+        if (ignoredFoldersLower.has(lower) || knownRefsLower.has(lower)) continue;
+        extraMap.set(lower, {
           ref: entry.name,
           name: entry.name,
           desc: 'Manuell oder ueber Mod-Manager installierte Mod',
@@ -409,8 +411,9 @@ async function getStatus(userDataDir, installDir = null) {
       }
     }
     for (const ref of Object.keys(lockMods)) {
-      if (ref === 'SML' || ref === 'GameForgeOwnMod' || knownRefs.has(ref) || extraMap.has(ref)) continue;
-      extraMap.set(ref, {
+      const lower = ref.toLowerCase();
+      if (ignoredFoldersLower.has(lower) || knownRefsLower.has(lower) || extraMap.has(lower)) continue;
+      extraMap.set(lower, {
         ref,
         name: ref,
         desc: 'Manuell oder ueber Mod-Manager installierte Mod',
