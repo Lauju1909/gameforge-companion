@@ -1,5 +1,14 @@
 [
   {
+    "version": "3.24.0",
+    "date": "2026-12-19",
+    "title": "Saubere Mod-Erkennung ohne Systemordner (GameFeatures)",
+    "changes": [
+      "Der interne Spielordner „GameFeatures“ wird nicht mehr faelschlicherweise als installierte Mod angezeigt.",
+      "Mod-Namen werden beim Abgleich zwischen Profil, Lockfile und Ordner jetzt unabhängig von Gross-/Kleinschreibung erkannt."
+    ]
+  },
+  {
     "version": "3.23.0",
     "date": "2026-12-19",
     "title": "Durchgaengig einheitliche Mod- & Statusanzeigen in allen Tabs",
