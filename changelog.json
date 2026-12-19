@@ -1,5 +1,14 @@
 [
   {
+    "version": "3.27.0",
+    "date": "2026-12-19",
+    "title": "Automatische Fehler-Reparatur bei „2. Installierte Mods“",
+    "changes": [
+      "Wenn „Auf Fehler ueberpruefen“ ein Problem findet, erscheint jetzt automatisch der Button „Fehler automatisch beheben“.",
+      "Behebt fehlende SML-/Mod-Dateien per Neuabgleich, beendet bei Bedarf einen blockierenden Vanilla-Modus, bereinigt kaputte Rezept-Dateien und prueft danach sofort erneut."
+    ]
+  },
+  {
     "version": "3.26.0",
     "date": "2026-12-19",
     "title": "„Alle Mods deinstallieren“ & „Auf Fehler ueberpruefen“ unter Installierte Mods",
