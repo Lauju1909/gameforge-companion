@@ -792,6 +792,31 @@ ipcMain.handle('satisfactory:verifyMods', () => {
   return ficsit.verifyMods(app.getPath('userData'), detected.satisfactory.install.installDir);
 });
 
+ipcMain.handle('satisfactory:repairMods', async (_event, payload = {}) => {
+  const detected = getDetectedGames();
+  const installDir = detected.satisfactory.install.installDir;
+  const emit = (p) => {
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.webContents.send('satisfactory:installProgress', p);
+    }
+  };
+  const res = await ficsit.repairMods(app.getPath('userData'), installDir, emit, payload?.profileName || null);
+  const ownStat = satisfactoryMod.getInstalledStatus(installDir);
+  if (ownStat.installed) {
+    const settings = loadSettings();
+    const sfCfg = settings.satisfactory || {};
+    satisfactoryMod.deployToGame(
+      installDir,
+      true,
+      sfCfg.categories,
+      sfCfg.mode || 'rate',
+      sfCfg.targetRatePerMin || 10000,
+      sfCfg.recipeOverrides || {}
+    );
+  }
+  return res;
+});
+
 ipcMain.handle('satisfactory:toggleOwnMod', (_event, payload = {}) => {
   const settings = loadSettings();
   const sfCfg = settings.satisfactory || {};

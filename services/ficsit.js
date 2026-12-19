@@ -770,6 +770,75 @@ async function verifyMods(userDataDir, installDir = null) {
   return { ok: issues.length === 0, issues, checks, installedCount };
 }
 
+async function repairMods(userDataDir, installDir = null, emit = () => {}, requestedProfile = null) {
+  if (!installDir || !fs.existsSync(installDir)) {
+    throw new Error('Satisfactory-Installationsordner wurde noch nicht gefunden. Bitte oben ueber „Satisfactory-Ordner waehlen“ auswaehlen.');
+  }
+
+  const push = (payload) => emit(payload);
+  const fixed = [];
+  const binPath = await ensureCli(userDataDir, push);
+  let existing = findExistingInstallation(installDir);
+  const activeProfile = String(requestedProfile || existing?.profile || listProfiles().selectedProfile || 'Default').trim();
+
+  if (!existing) {
+    push({ percent: 25, step: 'Registriere Satisfactory-Ordner im Mod-Manager...', log: `[Repair] installation add "${installDir}"` });
+    await runCliStreaming(binPath, ['installation', 'add', installDir, activeProfile], (line) => {
+      push({ percent: 35, step: 'Ordner registriert.', log: line });
+    });
+    fixed.push('Satisfactory-Ordner im Mod-Manager registriert');
+    existing = findExistingInstallation(installDir);
+  }
+
+  if (existing && existing.vanilla) {
+    push({ percent: 45, step: 'Beende Vanilla-Modus (aktiviere Mods wieder)...', log: '[Repair] set-vanilla --off' });
+    await runCliStreaming(binPath, ['installation', 'set-vanilla', installDir, '--off'], (line) => {
+      push({ percent: 50, step: 'Mod-Modus wieder aktiviert.', log: line });
+    });
+    fixed.push('Vanilla-Modus deaktiviert (Mods wieder aktiv)');
+  }
+
+  // Clean profiles.json legacy/invalid entries
+  const profilesPath = path.join(getFicsitConfigDir(), 'profiles.json');
+  const profData = readJsonSafe(profilesPath);
+  if (profData?.profiles?.[activeProfile]?.mods?.ItemDispenser) {
+    delete profData.profiles[activeProfile].mods.ItemDispenser;
+    fs.writeFileSync(profilesPath, JSON.stringify(profData, null, 2), 'utf8');
+    fixed.push('Ungueltigen Mod-Eintrag (ItemDispenser) bereinigt');
+  }
+
+  // Remove broken ContentLib JSON files if any
+  const patchDir = path.join(installDir, 'FactoryGame', 'Configs', 'ContentLib', 'RecipePatches');
+  if (fs.existsSync(patchDir)) {
+    for (const f of fs.readdirSync(patchDir).filter((x) => x.endsWith('.json'))) {
+      const full = path.join(patchDir, f);
+      try {
+        JSON.parse(fs.readFileSync(full, 'utf8').replace(/^\uFEFF/, ''));
+      } catch {
+        try {
+          fs.unlinkSync(full);
+          fixed.push(`Beschaedigte Rezept-Datei entfernt: ${f}`);
+        } catch {}
+      }
+    }
+  }
+
+  push({ percent: 65, step: 'Stelle fehlende Mods & SML ueber ficsit-cli wieder her...', log: '[Repair] Starte ficsit apply...' });
+  await runCliStreaming(binPath, ['apply'], (line) => {
+    push({ percent: 88, step: 'Repariere Mod-Dateien...', log: line });
+  });
+  fixed.push('SML & alle Profil-Mods neu abgeglichen/heruntergeladen');
+
+  const after = await verifyMods(userDataDir, installDir);
+  push({
+    percent: 100,
+    step: after.ok ? 'Alle Fehler erfolgreich behoben!' : `Reparatur abgeschlossen (${after.issues.length} Hinweis(e) uebrig).`,
+    log: `[OK] Reparatur fertig (${fixed.length} Schritt(e))`
+  });
+
+  return { ...after, fixed };
+}
+
 module.exports = {
   RECOMMENDED_MODS,
   listProfiles,
@@ -781,5 +850,6 @@ module.exports = {
   toggleSingleMod,
   uninstallAllMods,
   verifyMods,
+  repairMods,
   setVanillaMode
 };

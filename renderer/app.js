@@ -1398,6 +1398,7 @@ document.getElementById('sf-open-scim-map').addEventListener('click', () => {
 
 document.getElementById('sf-verify-mods-btn').addEventListener('click', async (e) => {
   const btn = e.currentTarget;
+  const repairBtn = document.getElementById('sf-repair-mods-btn');
   btn.disabled = true;
   startSfProgress('Pruefe alle installierten Mods & Dateien auf Fehler...', '[Pruefung] Starte Mod-Check...');
   try {
@@ -1408,18 +1409,49 @@ document.getElementById('sf-verify-mods-btn').addEventListener('click', async (e
     for (const c of res.checks || []) lines.push(`[OK] ${c}`);
     for (const iss of res.issues || []) lines.push(`[FEHLER] ${iss}`);
     sfProgressLog.textContent = lines.join('\n') || '[OK] Pruefung abgeschlossen.';
+    if (repairBtn) repairBtn.style.display = res.ok ? 'none' : 'inline-flex';
     if (res.ok) {
       sfProgressStep.textContent = `Alles in Ordnung (${res.installedCount} Mod(s), 0 Fehler)!`;
       showToast(`Alles in Ordnung: ${res.installedCount} Mod(s) geprueft, 0 Fehler!`, 'success');
     } else {
-      sfProgressStep.textContent = `${res.issues.length} Problem(e) gefunden!`;
-      showToast(`${res.issues.length} Problem(e) gefunden – siehe Details im Protokoll.`, 'error');
+      sfProgressStep.textContent = `${res.issues.length} Problem(e) gefunden – klicke auf „Fehler automatisch beheben“!`;
+      showToast(`${res.issues.length} Problem(e) gefunden – jetzt „Fehler automatisch beheben“ klicken!`, 'error');
     }
     await loadSatisfactory();
   } catch (err) {
     sfProgressStep.textContent = 'Fehler bei der Pruefung';
     sfProgressLog.textContent += `\n[FEHLER] ${err.message || 'Unbekannter Fehler'}`;
     showToast(err.message || 'Pruefung fehlgeschlagen.', 'error');
+  } finally {
+    btn.disabled = false;
+  }
+});
+
+document.getElementById('sf-repair-mods-btn').addEventListener('click', async (e) => {
+  const btn = e.currentTarget;
+  btn.disabled = true;
+  const selectedProfile = document.getElementById('sf-profile-select')?.value || 'Default';
+  startSfProgress('Behebe gefundene Mod-Fehler...', `[Reparatur] Starte automatische Reparatur (${selectedProfile})...`);
+  try {
+    const res = await window.api.satisfactory.repairMods({ profileName: selectedProfile });
+    const lines = [];
+    for (const fx of res.fixed || []) lines.push(`[REPARIERT] ${fx}`);
+    for (const c of res.checks || []) lines.push(`[OK] ${c}`);
+    for (const iss of res.issues || []) lines.push(`[REST-HINWEIS] ${iss}`);
+    sfProgressLog.textContent = lines.join('\n') || '[OK] Reparatur abgeschlossen.';
+    if (res.ok) {
+      btn.style.display = 'none';
+      sfProgressStep.textContent = `Alle Fehler behoben (${res.installedCount} Mod(s), 0 Fehler)!`;
+      showToast(`Alle Fehler automatisch behoben (${res.installedCount} Mods aktiv)!`, 'success');
+    } else {
+      sfProgressStep.textContent = `Teilweise behoben (${res.issues.length} Hinweis(e) uebrig).`;
+      showToast(`Reparatur abgeschlossen – ${res.issues.length} Hinweis(e) uebrig.`, 'info');
+    }
+    await loadSatisfactory();
+  } catch (err) {
+    sfProgressStep.textContent = 'Reparatur fehlgeschlagen';
+    sfProgressLog.textContent += `\n[FEHLER] ${err.message || 'Unbekannter Fehler'}`;
+    showToast(err.message || 'Fehler konnten nicht behoben werden.', 'error');
   } finally {
     btn.disabled = false;
   }
