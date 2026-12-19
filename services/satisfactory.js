@@ -187,8 +187,19 @@ function detectModLoader(installDir) {
   if (!installDir) return { smlInstalled: false, modsDir: null };
   const modsDir = path.join(installDir, 'FactoryGame', 'Mods');
   const smlDir = path.join(modsDir, 'SML');
+  let smlInLock = false;
+  if (fs.existsSync(modsDir)) {
+    for (const entry of fs.readdirSync(modsDir, { withFileTypes: true })) {
+      if (entry.isFile() && entry.name.toLowerCase().endsWith('-lock.json')) {
+        try {
+          const lockJson = JSON.parse(fs.readFileSync(path.join(modsDir, entry.name), 'utf8'));
+          if (lockJson?.mods?.SML) smlInLock = true;
+        } catch {}
+      }
+    }
+  }
   return {
-    smlInstalled: fs.existsSync(smlDir),
+    smlInstalled: fs.existsSync(smlDir) || smlInLock,
     modsDir,
     modsDirExists: fs.existsSync(modsDir)
   };

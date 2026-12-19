@@ -359,11 +359,30 @@ async function getStatus(userDataDir, installDir = null) {
   const profilesData = readJsonSafe(path.join(getFicsitConfigDir(), 'profiles.json'));
   const profileMods = profilesData?.profiles?.[activeProfile]?.mods || {};
   const vanillaMode = Boolean(existing?.vanilla);
+  const lockMods = {};
+  if (!vanillaMode && installDir) {
+    const modsRoot = path.join(installDir, 'FactoryGame', 'Mods');
+    if (fs.existsSync(modsRoot)) {
+      const profileLockName = `${activeProfile.toLowerCase()}-lock.json`;
+      const lockCandidates = [profileLockName, 'default-lock.json'];
+      for (const entry of fs.readdirSync(modsRoot, { withFileTypes: true })) {
+        if (entry.isFile() && lockCandidates.includes(entry.name.toLowerCase())) {
+          const lockJson = readJsonSafe(path.join(modsRoot, entry.name));
+          if (lockJson && lockJson.mods && typeof lockJson.mods === 'object') {
+            Object.assign(lockMods, lockJson.mods);
+          }
+        }
+      }
+    }
+  }
+
   const modDetails = {};
   for (const m of RECOMMENDED_MODS) {
-    const installed = Boolean(
+    const hasFolder = Boolean(
       !vanillaMode && installDir && fs.existsSync(path.join(installDir, 'FactoryGame', 'Mods', m.ref))
     );
+    const inLock = Boolean(!vanillaMode && lockMods[m.ref]);
+    const installed = hasFolder || inLock;
     const inProfile = Boolean(profileMods[m.ref]?.enabled);
     modDetails[m.ref] = {
       installed,
@@ -373,14 +392,14 @@ async function getStatus(userDataDir, installDir = null) {
   }
   const isModActive = (modRef) => Boolean(modDetails[modRef]?.active);
   const knownRefs = new Set(RECOMMENDED_MODS.map((m) => m.ref));
-  const extraInstalledMods = [];
+  const extraMap = new Map();
   if (!vanillaMode && installDir) {
     const modsRoot = path.join(installDir, 'FactoryGame', 'Mods');
     if (fs.existsSync(modsRoot)) {
       for (const entry of fs.readdirSync(modsRoot, { withFileTypes: true })) {
         if (!entry.isDirectory()) continue;
         if (entry.name === 'SML' || entry.name === 'GameForgeOwnMod' || knownRefs.has(entry.name)) continue;
-        extraInstalledMods.push({
+        extraMap.set(entry.name, {
           ref: entry.name,
           name: entry.name,
           desc: 'Manuell oder ueber Mod-Manager installierte Mod',
@@ -389,7 +408,18 @@ async function getStatus(userDataDir, installDir = null) {
         });
       }
     }
+    for (const ref of Object.keys(lockMods)) {
+      if (ref === 'SML' || ref === 'GameForgeOwnMod' || knownRefs.has(ref) || extraMap.has(ref)) continue;
+      extraMap.set(ref, {
+        ref,
+        name: ref,
+        desc: 'Manuell oder ueber Mod-Manager installierte Mod',
+        timing: 'Vor Spielstart',
+        inProfile: Boolean(profileMods[ref]?.enabled)
+      });
+    }
   }
+  const extraInstalledMods = Array.from(extraMap.values());
   return {
     cliInstalled: fs.existsSync(binPath),
     binPath,
