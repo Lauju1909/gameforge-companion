@@ -1021,39 +1021,7 @@ async function loadSatisfactory() {
   const fsStat = data.ficsitStatus || {};
   lastFicsitStatus = fsStat;
   const modDetails = fsStat.modDetails || {};
-  const formatModBadge = (toggleId, badgeId, modRef) => {
-    const el = document.getElementById(toggleId);
-    const info = modDetails[modRef] || {};
-    const isInstalled = Boolean(info.installed);
-    const inProfile = Boolean(info.inProfile);
-    if (el) el.checked = isInstalled || inProfile;
-    const badge = document.getElementById(badgeId);
-    if (badge) {
-      if (isInstalled && inProfile) {
-        badge.textContent = '\u25cf Installiert (im Profil)';
-        badge.className = 'badge-on';
-      } else if (isInstalled) {
-        badge.textContent = '\u25cf Installiert';
-        badge.className = 'badge-on';
-      } else if (inProfile) {
-        badge.textContent = '\u25cb Nur im Profil (noch nicht installiert)';
-        badge.className = 'badge-profile-on';
-      } else {
-        badge.textContent = '\u25cb Nicht installiert';
-        badge.className = 'badge-off';
-      }
-    }
-  };
-  formatModBadge('sf-cartograph', 'sf-cartograph-state', 'Cartograph');
-  formatModBadge('sf-collectiblesMap', 'sf-collectiblesMap-state', 'ViewThroughCollectibles');
-  formatModBadge('sf-caveSurvey', 'sf-caveSurvey-state', 'PioneerCaveSurvey');
-  formatModBadge('sf-mapTeleport', 'sf-mapTeleport-state', 'MapTeleport');
-  formatModBadge('sf-itemTeleport', 'sf-itemTeleport-state', 'GamesOMGTeleport');
-  formatModBadge('sf-shortHardDrive', 'sf-shortHardDrive-state', 'ShortenHardDriveResearch');
-  formatModBadge('sf-flexSplines', 'sf-flexSplines-state', 'FlexSplines');
-  formatModBadge('sf-curveBuilder', 'sf-curveBuilder-state', 'CurveBuilder');
-  formatModBadge('sf-autoSort', 'sf-autoSort-state', 'AutoSort');
-  formatModBadge('sf-togglepack', 'sf-togglepack-state', 'Togglepack');
+  renderSfModSections(fsStat);
 
   // Block & warn on cheats whose required mod is not installed
   const hasModMeta = Object.keys(modDetails).length > 0;
@@ -1253,85 +1221,97 @@ const SF_TOGGLE_COMMANDS = {
   'sf-flightMode': ['!fly', '!nopower']
 };
 
+function renderSfModSections(fsStat) {
+  const installedEl = document.getElementById('sf-installed-mods-list');
+  const uninstalledEl = document.getElementById('sf-uninstalled-mods-list');
+  const installedCnt = document.getElementById('sf-installed-mods-count');
+  const uninstalledCnt = document.getElementById('sf-uninstalled-mods-count');
+  if (!installedEl || !uninstalledEl) return;
+
+  const mods = Array.isArray(fsStat.recommendedMods) ? fsStat.recommendedMods : [];
+  const modDetails = fsStat.modDetails || {};
+  const installedMods = mods.filter((m) => Boolean(modDetails[m.ref]?.installed));
+  const uninstalledMods = mods.filter((m) => !modDetails[m.ref]?.installed);
+
+  if (installedCnt) installedCnt.textContent = `${installedMods.length} installiert`;
+  if (uninstalledCnt) uninstalledCnt.textContent = `${uninstalledMods.length} verfuegbar`;
+
+  const buildRow = (mod, isInstalled) => {
+    const inProfile = Boolean(modDetails[mod.ref]?.inProfile);
+    const row = document.createElement('div');
+    row.className = 'trainer-row';
+    row.style.cursor = 'default';
+    const timingClass = mod.timing === 'Live im Spiel' ? 'badge-live' : 'badge-startup';
+    const profileBadge = inProfile
+      ? '<span class="badge-profile-on">Im Profil</span>'
+      : '<span class="badge-off">Nicht im Profil</span>';
+    const coreBadge = mod.core ? '<span class="pill">Basis</span>' : '';
+    const warnHtml = mod.warning ? `<div class="sf-mod-check-warning">&#9888; ${mod.warning}</div>` : '';
+    const btnText = isInstalled ? 'Entfernen' : 'Installieren';
+    const btnClass = isInstalled ? 'btn btn-danger btn-sm' : 'btn btn-primary btn-sm';
+    row.innerHTML = `
+      <div class="trainer-meta">
+        <span class="hotkey">${mod.core ? 'Basis' : 'Mod'}</span>
+        <div>
+          <div class="trainer-name">
+            <span>${mod.name}</span>
+            ${coreBadge}
+            <span class="${timingClass}">${mod.timing || 'Vor Spielstart'}</span>
+            ${profileBadge}
+          </div>
+          <div class="trainer-desc">${mod.desc || ''}${warnHtml}</div>
+        </div>
+      </div>
+      <button type="button" class="${btnClass}" data-sf-mod-action="${mod.ref}" data-enable="${isInstalled ? '0' : '1'}">${btnText}</button>
+    `;
+    const btn = row.querySelector('[data-sf-mod-action]');
+    btn.addEventListener('click', async () => {
+      const enable = btn.dataset.enable === '1';
+      const selectedProfile = document.getElementById('sf-profile-select')?.value || 'Default';
+      btn.disabled = true;
+      startSfProgress(
+        enable ? `Installiere ${mod.name}...` : `Entferne ${mod.name}...`,
+        `[ficsit.app] ${mod.ref} -> ${enable ? 'AN' : 'AUS'}`
+      );
+      try {
+        await window.api.satisfactory.toggleMod({ modRef: mod.ref, enabled: enable, profileName: selectedProfile });
+        await loadSatisfactory();
+        showToast(
+          enable
+            ? `${mod.name} installiert! (Wirkt ab dem naechsten Spielstart)`
+            : `${mod.name} entfernt!`,
+          'success'
+        );
+      } catch (err) {
+        sfProgressStep.textContent = `Fehler bei ${mod.name}`;
+        sfProgressLog.textContent += `\n[FEHLER] ${err.message || 'Unbekannter Fehler'}`;
+        showToast(err.message || `${mod.name} konnte nicht geaendert werden.`, 'error');
+      } finally {
+        btn.disabled = false;
+      }
+    });
+    return row;
+  };
+
+  installedEl.innerHTML = '';
+  if (!installedMods.length) {
+    installedEl.innerHTML = '<div class="empty-state">Noch keine Mods installiert &ndash; waehle unten bei „Nicht installierte Mods“ aus.</div>';
+  } else {
+    for (const m of installedMods) installedEl.appendChild(buildRow(m, true));
+  }
+
+  uninstalledEl.innerHTML = '';
+  if (!uninstalledMods.length) {
+    uninstalledEl.innerHTML = '<div class="empty-state">Alle verfuegbaren Mods sind bereits installiert!</div>';
+  } else {
+    for (const m of uninstalledMods) uninstalledEl.appendChild(buildRow(m, false));
+  }
+}
+
 document.querySelectorAll('#sftab-trainer .toggle').forEach((inp) => {
   inp.addEventListener('change', async () => {
     try {
       await window.api.satisfactory.saveProfile(readSatisfactoryForm());
-
-      // Toggle ficsit.app exploration & teleport mods
-      const FICSIT_TOGGLE_MODS = {
-        'sf-cartograph': {
-          modRef: 'Cartograph',
-          label: 'Gebaeude auf der Karte (Cartograph)'
-        },
-        'sf-collectiblesMap': {
-          modRef: 'ViewThroughCollectibles',
-          label: 'Karten-Mod (View-through Collectibles)'
-        },
-        'sf-caveSurvey': {
-          modRef: 'PioneerCaveSurvey',
-          label: 'Hoehlen-Scanner (Pioneer Cave Survey)'
-        },
-        'sf-mapTeleport': {
-          modRef: 'MapTeleport',
-          label: 'Karten-Klick-Teleport (Map Teleport)'
-        },
-        'sf-itemTeleport': {
-          modRef: 'GamesOMGTeleport',
-          label: 'Schnecken-Teleporter (GamesOMG Teleport)'
-        },
-        'sf-shortHardDrive': {
-          modRef: 'ShortenHardDriveResearch',
-          label: 'Festplatten-Forschung verkuerzen'
-        },
-        'sf-flexSplines': {
-          modRef: 'FlexSplines',
-          label: 'Laengere Baender & Rohre (Flex Splines)'
-        },
-        'sf-curveBuilder': {
-          modRef: 'CurveBuilder',
-          label: 'Kurven bauen (Curve Builder)'
-        },
-        'sf-autoSort': {
-          modRef: 'AutoSort',
-          label: 'Inventar automatisch sortieren (AutoSort)'
-        },
-        'sf-togglepack': {
-          modRef: 'Togglepack',
-          label: 'Jetpack/Hoverpack-Wechsel (Togglepack)'
-        }
-      };
-      if (FICSIT_TOGGLE_MODS[inp.id]) {
-        const { modRef, label: modLabel } = FICSIT_TOGGLE_MODS[inp.id];
-        const selectedProfile = document.getElementById('sf-profile-select')?.value || 'Default';
-        inp.disabled = true;
-        startSfProgress(
-          inp.checked ? `Installiere ${modLabel}...` : `Deaktiviere ${modLabel}...`,
-          `[ficsit.app] ${modRef} -> ${inp.checked ? 'AN' : 'AUS'}`
-        );
-        try {
-          await window.api.satisfactory.toggleMod({
-            modRef,
-            enabled: inp.checked,
-            profileName: selectedProfile
-          });
-          await loadSatisfactory();
-          showToast(
-            inp.checked
-              ? `${modLabel} ist jetzt AN! (Wirkt ab dem naechsten Spielstart von Satisfactory)`
-              : `${modLabel} ist jetzt AUS! (Ab dem naechsten Spielstart entfernt)`,
-            'success'
-          );
-        } catch (err) {
-          inp.checked = !inp.checked;
-          sfProgressStep.textContent = `Fehler bei ${modLabel}`;
-          sfProgressLog.textContent += `\n[FEHLER] ${err.message || 'Unbekannter Fehler'}`;
-          showToast(err.message || `${modLabel} konnte nicht umgeschaltet werden.`, 'error');
-        } finally {
-          inp.disabled = false;
-        }
-        return;
-      }
 
       // Toggle own ContentLib machine mod directly on/off when Alt+F5 / sf-infiniteMachines changes
       if (inp.id === 'sf-infiniteMachines') {
@@ -1858,6 +1838,45 @@ function renderFactorioStatus(status) {
   document.getElementById('fac-fillAllChests').checked = Boolean(c.fillAllChests);
   facSpeedInput.value = c.runSpeedMultiplier || 1;
   facSpeedVal.textContent = `${Number(facSpeedInput.value).toFixed(1)}x`;
+
+  const isInstalled = Boolean(status.installed);
+  const facWarn = document.getElementById('fac-cheats-warn');
+  if (facWarn) facWarn.style.display = isInstalled ? 'none' : 'inline-block';
+  document.querySelectorAll('#panel-factorio input[type="checkbox"], #panel-factorio input[type="range"]').forEach((inp) => {
+    inp.disabled = !isInstalled;
+    const row = inp.closest('.trainer-row');
+    if (row) row.classList.toggle('is-mod-missing', !isInstalled);
+  });
+
+  const facInstEl = document.getElementById('fac-installed-mods-list');
+  const facUninstEl = document.getElementById('fac-uninstalled-mods-list');
+  const facInstCnt = document.getElementById('fac-installed-mods-count');
+  const facUninstCnt = document.getElementById('fac-uninstalled-mods-count');
+  if (facInstEl && facUninstEl) {
+    if (facInstCnt) facInstCnt.textContent = isInstalled ? '1 installiert' : '0 installiert';
+    if (facUninstCnt) facUninstCnt.textContent = isInstalled ? '0 verfuegbar' : '1 verfuegbar';
+    const cardHtml = `
+      <div class="trainer-row" style="cursor:default;">
+        <div class="trainer-meta">
+          <span class="hotkey">Lua</span>
+          <div>
+            <div class="trainer-name">GameForge Factorio-Mod ${isInstalled ? '<span class="badge-on">&#9679; Installiert</span>' : '<span class="badge-off">&#9675; Nicht installiert</span>'}</div>
+            <div class="trainer-desc">Schaltet alle Factorio-Cheats frei (God-Mode, Cheat-Mode, Sofort-Crafting, Mega-Reichweite, Tech-Tree, Unendliche Maschinen, Kisten fuellen).</div>
+          </div>
+        </div>
+        <button type="button" class="btn ${isInstalled ? 'btn-danger' : 'btn-primary'} btn-sm" id="fac-mod-toggle-action">${isInstalled ? 'Entfernen' : 'Installieren'}</button>
+      </div>
+    `;
+    facInstEl.innerHTML = isInstalled ? cardHtml : '<div class="empty-state">Noch keine Mod installiert &ndash; rechts installieren!</div>';
+    facUninstEl.innerHTML = isInstalled ? '<div class="empty-state">Alle verfuegbaren Mods sind installiert!</div>' : cardHtml;
+    const actBtn = (isInstalled ? facInstEl : facUninstEl).querySelector('button');
+    if (actBtn) {
+      actBtn.removeAttribute('id');
+      actBtn.addEventListener('click', () => {
+        document.getElementById(isInstalled ? 'fac-uninstall-btn' : 'fac-setup-all-mods').click();
+      });
+    }
+  }
 }
 
 async function loadFactorio() {
@@ -1990,12 +2009,43 @@ async function loadRimworld() {
   document.getElementById('rw-devMode').checked = Boolean(overview.devMode?.enabled);
 
   const modStatusEl = document.getElementById('rw-mod-status');
-  if (overview.modStatus?.installed) {
+  const rwInstalled = Boolean(overview.modStatus?.installed);
+  if (rwInstalled) {
     modStatusEl.textContent = `Eigene Mod aktiv${overview.modStatus.enabledInConfig ? ' (in ModsConfig.xml)' : ''}`;
   } else if (overview.modsDir) {
     modStatusEl.textContent = `Vanilla (Mod aus) • Ordner bereit`;
   } else {
     modStatusEl.textContent = 'Bitte einmal deinen RimWorld Mods-Ordner waehlen';
+  }
+
+  const rwInstEl = document.getElementById('rw-installed-mods-list');
+  const rwUninstEl = document.getElementById('rw-uninstalled-mods-list');
+  const rwInstCnt = document.getElementById('rw-installed-mods-count');
+  const rwUninstCnt = document.getElementById('rw-uninstalled-mods-count');
+  if (rwInstEl && rwUninstEl) {
+    if (rwInstCnt) rwInstCnt.textContent = rwInstalled ? '1 installiert' : '0 installiert';
+    if (rwUninstCnt) rwUninstCnt.textContent = rwInstalled ? '0 verfuegbar' : '1 verfuegbar';
+    const rwCardHtml = `
+      <div class="trainer-row" style="cursor:default;">
+        <div class="trainer-meta">
+          <span class="hotkey">XML</span>
+          <div>
+            <div class="trainer-name">GameForge RimWorld-Mod ${rwInstalled ? '<span class="badge-on">&#9679; Installiert</span>' : '<span class="badge-off">&#9675; Nicht installiert</span>'}</div>
+            <div class="trainer-desc">Riesige Item-Stapel &amp; Sofort-Crafting (wird automatisch in <code>ModsConfig.xml</code> aktiviert).</div>
+          </div>
+        </div>
+        <button type="button" class="btn ${rwInstalled ? 'btn-danger' : 'btn-primary'} btn-sm" id="rw-mod-toggle-action">${rwInstalled ? 'Entfernen' : 'Installieren'}</button>
+      </div>
+    `;
+    rwInstEl.innerHTML = rwInstalled ? rwCardHtml : '<div class="empty-state">Noch keine Mod installiert &ndash; rechts installieren!</div>';
+    rwUninstEl.innerHTML = rwInstalled ? '<div class="empty-state">Alle verfuegbaren Mods sind installiert!</div>' : rwCardHtml;
+    const rwActBtn = (rwInstalled ? rwInstEl : rwUninstEl).querySelector('button');
+    if (rwActBtn) {
+      rwActBtn.removeAttribute('id');
+      rwActBtn.addEventListener('click', () => {
+        document.getElementById(rwInstalled ? 'rw-uninstall-mod-btn' : 'rw-setup-all-mods').click();
+      });
+    }
   }
 
   rwSelect.innerHTML = '';

@@ -173,7 +173,7 @@
 
         <!-- Clean Sub-Navigation for Satisfactory -->
         <div class="subtab-bar" role="tablist" aria-label="Satisfactory Bereiche">
-          <button class="subtab active" role="tab" aria-selected="true" data-sftab="trainer">1. Cheats &amp; Tasten (Hotkeys)</button>
+          <button class="subtab active" role="tab" aria-selected="true" data-sftab="trainer">1. Cheats &amp; Mods</button>
           <button class="subtab" role="tab" aria-selected="false" data-sftab="ownmod">2. Maschinen-Turbo (Alle 290+ Rezepte)</button>
           <button class="subtab" role="tab" aria-selected="false" data-sftab="saves">3. Gegenstaende &amp; Spielstaende</button>
           <button class="subtab" role="tab" aria-selected="false" data-sftab="guide">4. Anleitung &amp; Hilfe</button>
@@ -183,7 +183,7 @@
         <div class="subtab-pane active" id="sftab-trainer">
           <div class="card">
             <div class="card-header">
-              <h2>Cheats &amp; Tasten (Hotkeys)</h2>
+              <h2>1. Cheats (Live-Tasten &amp; Spiel-Helfer)</h2>
               <div style="display:flex;gap:8px;flex-wrap:wrap;">
                 <button class="btn btn-secondary btn-sm" id="sf-enable-console" title="Erlaubt das Oeffnen der Spiel-Konsole mit F6">Konsole im Spiel freischalten (F6)</button>
                 <button class="btn btn-primary btn-sm" id="sf-apply-profile" title="Kopiert alle eingeschalteten Chat-Befehle zum Einfuegen">Befehle kopieren</button>
@@ -264,179 +264,6 @@
                 <input type="checkbox" class="toggle" id="sf-flightMode" data-hotkey-slot="6" data-requires-mod="UtilityMod" />
               </label>
 
-              <label class="trainer-row">
-                <div class="trainer-meta">
-                  <span class="hotkey">Karte</span>
-                  <div>
-                    <div class="trainer-name">
-                      Gebaeude &amp; Fabriken auf der Karte sehen
-                      <span class="badge-off" id="sf-cartograph-state">&#9675; AUS</span>
-                      <span class="badge-startup">Vor Spielstart</span>
-                    </div>
-                    <div class="trainer-desc">
-                      Zeigt alle deine gebauten Fabriken, Maschinen, Fundamente und Foerderbaender direkt auf der Karte (Taste <strong>M</strong>) an &ndash; perfekt fuer die Uebersicht!
-                    </div>
-                  </div>
-                </div>
-                <input type="checkbox" class="toggle" id="sf-cartograph" aria-label="Gebaeude auf der Karte Mod Cartograph ein- oder ausschalten" />
-              </label>
-
-              <label class="trainer-row">
-                <div class="trainer-meta">
-                  <span class="hotkey">Karte</span>
-                  <div>
-                    <div class="trainer-name">
-                      Schnecken, Somersloops &amp; Festplatten auf Karte sehen
-                      <span class="badge-off" id="sf-collectiblesMap-state">&#9675; AUS</span>
-                      <span class="badge-startup">Vor Spielstart</span>
-                    </div>
-                    <div class="trainer-desc">
-                      Zeigt alle Sammel-Items auf deiner Karte (Taste <strong>M</strong>), dem Kompass und durch Waende an.
-                      <strong>Im Spiel:</strong> Einmal unter <em>ESC &rarr; Optionen &rarr; Mods &rarr; View-through Collectibles</em> <strong>&bdquo;Show on Map&ldquo;</strong> einschalten.
-                    </div>
-                  </div>
-                </div>
-                <input type="checkbox" class="toggle" id="sf-collectiblesMap" aria-label="Karten-Mod View-through Collectibles ein- oder ausschalten" />
-              </label>
-
-              <label class="trainer-row">
-                <div class="trainer-meta">
-                  <span class="hotkey">Hoehlen</span>
-                  <div>
-                    <div class="trainer-name">
-                      Hoehleneingaenge mit Objekt-Scanner finden
-                      <span class="badge-off" id="sf-caveSurvey-state">&#9675; AUS</span>
-                      <span class="badge-startup">Vor Spielstart</span>
-                    </div>
-                    <div class="trainer-desc">
-                      Dein Objekt-Scanner piept in der Naehe von ca. 150 Hoehleneingaengen immer schneller.
-                      <strong>Im Spiel:</strong> Einmal im MAM unter <em>Caving</em> freischalten &amp; den Scanner auf <em>Cave Entrance</em> stellen.
-                    </div>
-                  </div>
-                </div>
-                <input type="checkbox" class="toggle" id="sf-caveSurvey" aria-label="Hoehlen-Scanner Mod Pioneer Cave Survey ein- oder ausschalten" />
-              </label>
-
-              <label class="trainer-row">
-                <div class="trainer-meta">
-                  <span class="hotkey">Karte+TP</span>
-                  <div>
-                    <div class="trainer-name">
-                      Auf Karte klicken &amp; sofort hinteleportieren
-                      <span class="badge-off" id="sf-mapTeleport-state">&#9675; AUS</span>
-                      <span class="badge-startup">Vor Spielstart</span>
-                    </div>
-                    <div class="trainer-desc">
-                      Karte (<strong>M</strong>) oeffnen und mit <strong>Shift + Linksklick</strong> auf eine aufgedeckte Stelle klicken &rarr; du wirst sicher dorthin teleportiert (mit &bdquo;Zurueck&ldquo;-Button, nur zu Fuss).
-                      <strong>Tipp:</strong> Unten erst &bdquo;Weltkarte aufdecken&ldquo; klicken!
-                    </div>
-                  </div>
-                </div>
-                <input type="checkbox" class="toggle" id="sf-mapTeleport" aria-label="Karten-Klick-Teleport Mod Map Teleport ein- oder ausschalten" />
-              </label>
-
-              <label class="trainer-row">
-                <div class="trainer-meta">
-                  <span class="hotkey">F9</span>
-                  <div>
-                    <div class="trainer-name">
-                      Direkt zu Schnecken, Somersloops &amp; Hoehlen springen
-                      <span class="badge-off" id="sf-itemTeleport-state">&#9675; AUS</span>
-                      <span class="badge-startup">Vor Spielstart</span>
-                    </div>
-                    <div class="trainer-desc">
-                      Im Spiel <strong>F9</strong> druecken &rarr; alle Schnecken, Somersloops, Mercer-Sphaeren, Festplatten &amp; Erze werden aufgelistet. Anklicken = sofort direkt daneben stehen (auch <strong>in Hoehlen</strong>!). Mit <strong>F10</strong> wieder zurueck.
-                    </div>
-                  </div>
-                </div>
-                <input type="checkbox" class="toggle" id="sf-itemTeleport" aria-label="Schnecken- und Fundort-Teleporter Mod GamesOMG Teleport ein- oder ausschalten" />
-              </label>
-
-              <label class="trainer-row">
-                <div class="trainer-meta">
-                  <span class="hotkey">MAM</span>
-                  <div>
-                    <div class="trainer-name">
-                      Festplatten-Analyse in der MAM verkuerzen
-                      <span class="badge-off" id="sf-shortHardDrive-state">&#9675; AUS</span>
-                      <span class="badge-startup">Vor Spielstart</span>
-                    </div>
-                    <div class="trainer-desc">
-                      Verkuerzt die 10-Minuten-Wartezeit bei Festplatten in der MAM (unter <em>ESC &rarr; Optionen &rarr; Mods</em> einstellbar, z. B. auf sofort).
-                    </div>
-                  </div>
-                </div>
-                <input type="checkbox" class="toggle" id="sf-shortHardDrive" aria-label="Festplatten-Forschung verkuerzen Mod ein- oder ausschalten" />
-              </label>
-
-              <label class="trainer-row">
-                <div class="trainer-meta">
-                  <span class="hotkey">Bau</span>
-                  <div>
-                    <div class="trainer-name">
-                      Laengere Foerderbaender, Rohre &amp; Gleise bauen
-                      <span class="badge-off" id="sf-flexSplines-state">&#9675; AUS</span>
-                      <span class="badge-startup">Vor Spielstart</span>
-                    </div>
-                    <div class="trainer-desc">
-                      Erlaubt deutlich laengere Foerderbaender, Rohre, Gleise, Stromleitungen &amp; Hypertubes am Stueck (Spielstand bleibt trotzdem normal nutzbar!).
-                    </div>
-                  </div>
-                </div>
-                <input type="checkbox" class="toggle" id="sf-flexSplines" aria-label="Laengere Baender und Rohre Mod FlexSplines ein- oder ausschalten" />
-              </label>
-
-              <label class="trainer-row">
-                <div class="trainer-meta">
-                  <span class="hotkey">Kurve</span>
-                  <div>
-                    <div class="trainer-name">
-                      Kurven &amp; Kreise bauen (Curve Builder)
-                      <span class="badge-off" id="sf-curveBuilder-state">&#9675; AUS</span>
-                      <span class="badge-startup">Vor Spielstart</span>
-                    </div>
-                    <div class="trainer-desc">
-                      Beim Bauen von Fundamenten <strong>Taste R</strong> druecken und <em>&bdquo;Curve&ldquo;</em> waehlen, um saubere Kurven &amp; Kreise zu ziehen.
-                      <span class="sf-mod-check-warning">&#9888; Hinweis: Fuegt dem Spiel neue Bau-Funktionen/Sachen hinzu.</span>
-                    </div>
-                  </div>
-                </div>
-                <input type="checkbox" class="toggle" id="sf-curveBuilder" aria-label="Kurven bauen Mod Curve Builder ein- oder ausschalten" />
-              </label>
-
-              <label class="trainer-row">
-                <div class="trainer-meta">
-                  <span class="hotkey">Sort</span>
-                  <div>
-                    <div class="trainer-name">
-                      Inventar automatisch aufräumen
-                      <span class="badge-off" id="sf-autoSort-state">&#9675; AUS</span>
-                      <span class="badge-startup">Vor Spielstart</span>
-                    </div>
-                    <div class="trainer-desc">
-                      Sortiert dein Inventar automatisch jedes Mal sauber, wenn du es oeffnest.
-                    </div>
-                  </div>
-                </div>
-                <input type="checkbox" class="toggle" id="sf-autoSort" aria-label="Inventar automatisch sortieren Mod AutoSort ein- oder ausschalten" />
-              </label>
-
-              <label class="trainer-row">
-                <div class="trainer-meta">
-                  <span class="hotkey">Pack</span>
-                  <div>
-                    <div class="trainer-name">
-                      Jetpack &amp; Hoverpack mit 1 Taste wechseln
-                      <span class="badge-off" id="sf-togglepack-state">&#9675; AUS</span>
-                      <span class="badge-startup">Vor Spielstart</span>
-                    </div>
-                    <div class="trainer-desc">
-                      Wechselt mit nur einer Taste (in den Spiel-Tastenbelegungen einstellbar) sofort zwischen Jetpack und Hoverpack hin und her.
-                    </div>
-                  </div>
-                </div>
-                <input type="checkbox" class="toggle" id="sf-togglepack" aria-label="Jetpack und Hoverpack wechseln Mod Togglepack ein- oder ausschalten" />
-              </label>
             </div>
 
             <div class="trainer-row" style="margin-top:10px;cursor:default;">
@@ -471,6 +298,26 @@
                 </div>
               </div>
               <button type="button" class="btn btn-secondary btn-sm" id="sf-open-scim-map">Hoehlen-Karte oeffnen</button>
+            </div>
+          </div>
+
+          <div class="card" style="margin-top:14px;">
+            <div class="card-header">
+              <h2>2. Installierte Mods</h2>
+              <span class="badge-on" id="sf-installed-mods-count">0 installiert</span>
+            </div>
+            <div class="trainer-grid-2" id="sf-installed-mods-list">
+              <div class="empty-state">Pruefe installierte Mods...</div>
+            </div>
+          </div>
+
+          <div class="card" style="margin-top:14px;">
+            <div class="card-header">
+              <h2>3. Nicht installierte Mods (zum Installieren)</h2>
+              <span class="badge-off" id="sf-uninstalled-mods-count">0 verfuegbar</span>
+            </div>
+            <div class="trainer-grid-2" id="sf-uninstalled-mods-list">
+              <div class="empty-state">Pruefe verfuegbare Mods...</div>
             </div>
           </div>
         </div>
@@ -729,8 +576,11 @@
         <div class="panel-grid">
           <div class="card">
             <div class="card-header">
-              <h2>Trainer-Optionen</h2>
-              <span class="pill">Lua API</span>
+              <h2>1. Cheats (Trainer-Optionen)</h2>
+              <div style="display:flex;gap:6px;align-items:center;">
+                <span class="badge-mod-missing" id="fac-cheats-warn" style="display:none;">&#9888; Mod nicht installiert</span>
+                <span class="pill">Lua API</span>
+              </div>
             </div>
 
             <div class="trainer-list">
@@ -869,6 +719,23 @@
             </div>
           </div>
         </div>
+
+        <div class="panel-grid" style="margin-top:14px;">
+          <div class="card">
+            <div class="card-header">
+              <h2>2. Installierte Mods</h2>
+              <span class="badge-on" id="fac-installed-mods-count">0 installiert</span>
+            </div>
+            <div class="trainer-list" id="fac-installed-mods-list"></div>
+          </div>
+          <div class="card">
+            <div class="card-header">
+              <h2>3. Nicht installierte Mods (zum Installieren)</h2>
+              <span class="badge-off" id="fac-uninstalled-mods-count">0 verfuegbar</span>
+            </div>
+            <div class="trainer-list" id="fac-uninstalled-mods-list"></div>
+          </div>
+        </div>
       </section>
 
       <!-- ==================== RIMWORLD PANEL ==================== -->
@@ -890,7 +757,7 @@
         <div class="panel-grid">
           <div class="card">
             <div class="card-header">
-              <h2>Savegame &amp; Mod-Steuerung</h2>
+              <h2>1. Cheats &amp; Savegame-Steuerung</h2>
               <div style="display:flex;gap:6px;">
                 <button class="btn btn-ghost btn-sm" id="rw-pick-mods">Mods-Ordner</button>
                 <button class="btn btn-ghost btn-sm" id="rw-pick-saves">Saves-Pfad</button>
@@ -935,6 +802,23 @@
             <div class="resource-list" id="rw-resource-list">
               <div class="empty-state">Waehle links ein RimWorld-Savegame aus.</div>
             </div>
+          </div>
+        </div>
+
+        <div class="panel-grid" style="margin-top:14px;">
+          <div class="card">
+            <div class="card-header">
+              <h2>2. Installierte Mods</h2>
+              <span class="badge-on" id="rw-installed-mods-count">0 installiert</span>
+            </div>
+            <div class="trainer-list" id="rw-installed-mods-list"></div>
+          </div>
+          <div class="card">
+            <div class="card-header">
+              <h2>3. Nicht installierte Mods (zum Installieren)</h2>
+              <span class="badge-off" id="rw-uninstalled-mods-count">0 verfuegbar</span>
+            </div>
+            <div class="trainer-list" id="rw-uninstalled-mods-list"></div>
           </div>
         </div>
       </section>
