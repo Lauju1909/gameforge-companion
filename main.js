@@ -774,6 +774,24 @@ ipcMain.handle('satisfactory:toggleMod', async (_event, payload = {}) => {
   return res;
 });
 
+ipcMain.handle('satisfactory:uninstallAllMods', async (_event, payload = {}) => {
+  const detected = getDetectedGames();
+  const installDir = detected.satisfactory.install.installDir;
+  const emit = (p) => {
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.webContents.send('satisfactory:installProgress', p);
+    }
+  };
+  const res = await ficsit.uninstallAllMods(app.getPath('userData'), installDir, emit, payload?.profileName || null);
+  satisfactoryMod.deployToGame(installDir, false);
+  return res;
+});
+
+ipcMain.handle('satisfactory:verifyMods', () => {
+  const detected = getDetectedGames();
+  return ficsit.verifyMods(app.getPath('userData'), detected.satisfactory.install.installDir);
+});
+
 ipcMain.handle('satisfactory:toggleOwnMod', (_event, payload = {}) => {
   const settings = loadSettings();
   const sfCfg = settings.satisfactory || {};

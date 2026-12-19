@@ -1,5 +1,14 @@
 [
   {
+    "version": "3.26.0",
+    "date": "2026-12-19",
+    "title": "„Alle Mods deinstallieren“ & „Auf Fehler ueberpruefen“ unter Installierte Mods",
+    "changes": [
+      "Neuer Button „Auf Fehler ueberpruefen“ direkt bei „2. Installierte Mods“: Prueft Spielordner, SML, Lockfile, vorhandene Mod-Dateien und ContentLib-Rezept-Patches.",
+      "Neuer Button „Alle Mods deinstallieren“ direkt bei „2. Installierte Mods“: Entfernt alle installierten Mods auf einen Klick sauber aus Spielordner & Profil."
+    ]
+  },
+  {
     "version": "3.25.0",
     "date": "2026-12-19",
     "title": "Satisfactory-Startproblem behoben (Steam-Start & Fokus-Schutz)",

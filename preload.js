@@ -53,6 +53,8 @@ contextBridge.exposeInMainWorld('api', {
     ficsitStatus: () => ipcRenderer.invoke('satisfactory:ficsitStatus'),
     installModPack: (payload) => ipcRenderer.invoke('satisfactory:installModPack', payload),
     toggleMod: (payload) => ipcRenderer.invoke('satisfactory:toggleMod', payload),
+    uninstallAllMods: (payload) => ipcRenderer.invoke('satisfactory:uninstallAllMods', payload),
+    verifyMods: () => ipcRenderer.invoke('satisfactory:verifyMods'),
     toggleOwnMod: (payload) => ipcRenderer.invoke('satisfactory:toggleOwnMod', payload),
     toggleFreeHub: (enabled) => ipcRenderer.invoke('satisfactory:toggleFreeHub', enabled),
     toggleFreeBuilding: (enabled) => ipcRenderer.invoke('satisfactory:toggleFreeBuilding', enabled),

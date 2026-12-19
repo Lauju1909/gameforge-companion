@@ -1396,6 +1396,53 @@ document.getElementById('sf-open-scim-map').addEventListener('click', () => {
   showToast('SCIM Hoehlen-Karte im Browser geoeffnet (rechts unter Map Options „Caves“ aktivieren)!', 'info');
 });
 
+document.getElementById('sf-verify-mods-btn').addEventListener('click', async (e) => {
+  const btn = e.currentTarget;
+  btn.disabled = true;
+  startSfProgress('Pruefe alle installierten Mods & Dateien auf Fehler...', '[Pruefung] Starte Mod-Check...');
+  try {
+    const res = await window.api.satisfactory.verifyMods();
+    sfProgressPct.textContent = '100%';
+    sfProgressFill.style.width = '100%';
+    const lines = [];
+    for (const c of res.checks || []) lines.push(`[OK] ${c}`);
+    for (const iss of res.issues || []) lines.push(`[FEHLER] ${iss}`);
+    sfProgressLog.textContent = lines.join('\n') || '[OK] Pruefung abgeschlossen.';
+    if (res.ok) {
+      sfProgressStep.textContent = `Alles in Ordnung (${res.installedCount} Mod(s), 0 Fehler)!`;
+      showToast(`Alles in Ordnung: ${res.installedCount} Mod(s) geprueft, 0 Fehler!`, 'success');
+    } else {
+      sfProgressStep.textContent = `${res.issues.length} Problem(e) gefunden!`;
+      showToast(`${res.issues.length} Problem(e) gefunden – siehe Details im Protokoll.`, 'error');
+    }
+    await loadSatisfactory();
+  } catch (err) {
+    sfProgressStep.textContent = 'Fehler bei der Pruefung';
+    sfProgressLog.textContent += `\n[FEHLER] ${err.message || 'Unbekannter Fehler'}`;
+    showToast(err.message || 'Pruefung fehlgeschlagen.', 'error');
+  } finally {
+    btn.disabled = false;
+  }
+});
+
+document.getElementById('sf-uninstall-all-mods-btn').addEventListener('click', async (e) => {
+  const btn = e.currentTarget;
+  btn.disabled = true;
+  const selectedProfile = document.getElementById('sf-profile-select')?.value || 'Default';
+  startSfProgress('Deinstalliere alle Mods...', `[Deinstallieren] Profil "${selectedProfile}"...`);
+  try {
+    await window.api.satisfactory.uninstallAllMods({ profileName: selectedProfile });
+    await loadSatisfactory();
+    showToast('Alle Mods wurden komplett deinstalliert!', 'success');
+  } catch (err) {
+    sfProgressStep.textContent = 'Fehler beim Deinstallieren';
+    sfProgressLog.textContent += `\n[FEHLER] ${err.message || 'Unbekannter Fehler'}`;
+    showToast(err.message || 'Mods konnten nicht deinstalliert werden.', 'error');
+  } finally {
+    btn.disabled = false;
+  }
+});
+
 let lastFicsitStatus = {};
 
 function openSfModsModal() {

@@ -658,7 +658,116 @@ async function toggleSingleMod(
     log: `[OK] ${cleanRef} -> ${enabled ? 'aktiv' : 'deinstalliert'}`
   });
 
-  return { success: true, modRef: cleanRef, enabled, profile: activeProfile, logs };
+  return { success: true, modRef: cleanRef, enabled, profile: activeProfile, removeFromProfile, logs };
+}
+
+async function uninstallAllMods(userDataDir, installDir = null, emit = () => {}, requestedProfile = null) {
+  if (!installDir || !fs.existsSync(installDir)) {
+    throw new Error('Satisfactory-Installationsordner wurde noch nicht gefunden.');
+  }
+
+  const push = (payload) => emit(payload);
+  const binPath = await ensureCli(userDataDir, push);
+  const existing = findExistingInstallation(installDir);
+  const activeProfile = String(requestedProfile || existing?.profile || listProfiles().selectedProfile || 'Default').trim();
+
+  push({
+    percent: 30,
+    step: `Entferne alle Mods aus Profil "${activeProfile}"...`,
+    log: `[Uninstall-All] Bereinige Profil "${activeProfile}"...`
+  });
+
+  const cfgDir = getFicsitConfigDir();
+  const profilesPath = path.join(cfgDir, 'profiles.json');
+  const data = readJsonSafe(profilesPath);
+  if (data?.profiles?.[activeProfile]) {
+    data.profiles[activeProfile].mods = {};
+    fs.writeFileSync(profilesPath, JSON.stringify(data, null, 2), 'utf8');
+  }
+
+  push({ percent: 60, step: 'Deinstalliere alle Mods ueber ficsit-cli...', log: '[Apply] Starte ficsit apply...' });
+  await runCliStreaming(binPath, ['apply'], (line) => {
+    push({ percent: 85, step: 'Raeume FactoryGame\\Mods auf...', log: line });
+  });
+
+  const modsRoot = path.join(installDir, 'FactoryGame', 'Mods');
+  if (fs.existsSync(modsRoot)) {
+    for (const entry of fs.readdirSync(modsRoot, { withFileTypes: true })) {
+      if (!entry.isDirectory()) continue;
+      if (entry.name === 'SML' || entry.name === 'GameFeatures') continue;
+      try {
+        fs.rmSync(path.join(modsRoot, entry.name), { recursive: true, force: true });
+      } catch {}
+    }
+  }
+
+  push({ percent: 100, step: 'Alle Mods wurden sauber deinstalliert!', log: '[OK] Alle Mods entfernt.' });
+  return { success: true, profile: activeProfile };
+}
+
+async function verifyMods(userDataDir, installDir = null) {
+  const issues = [];
+  const checks = [];
+
+  if (!installDir || !fs.existsSync(installDir)) {
+    issues.push('Satisfactory-Installationsordner wurde noch nicht gewaehlt.');
+    return { ok: false, issues, checks, installedCount: 0 };
+  }
+  checks.push(`Spiel-Ordner gefunden: ${installDir}`);
+
+  const modsRoot = path.join(installDir, 'FactoryGame', 'Mods');
+  if (!fs.existsSync(modsRoot)) {
+    issues.push('Ordner FactoryGame\\Mods existiert noch nicht (noch keine Mods eingerichtet).');
+    return { ok: false, issues, checks, installedCount: 0 };
+  }
+
+  const st = await getStatus(userDataDir, installDir);
+  if (st.vanillaMode) {
+    issues.push('Vanilla-Modus ist aktiv – alle Mods sind momentan pausiert.');
+  }
+
+  const smlExists = fs.existsSync(path.join(modsRoot, 'SML')) || fs.existsSync(path.join(modsRoot, 'default-lock.json'));
+  if (!smlExists) {
+    issues.push('Mod-Loader (SML) fehlt im Mods-Ordner.');
+  } else {
+    checks.push('SML (Mod-Loader) ist vorhanden.');
+  }
+
+  let installedCount = 0;
+  for (const mod of RECOMMENDED_MODS) {
+    const info = st.modDetails?.[mod.ref] || {};
+    if (info.installed) {
+      installedCount += 1;
+      const directDir = path.join(modsRoot, mod.ref);
+      const gfDir = path.join(modsRoot, 'GameFeatures', mod.ref);
+      const hasFiles = fs.existsSync(directDir) || fs.existsSync(gfDir);
+      if (!hasFiles) {
+        issues.push(`${mod.name} (${mod.ref}): steht in Lockfile, aber Mod-Ordner fehlt auf der Festplatte.`);
+      }
+    } else if (info.inProfile) {
+      issues.push(`${mod.name} (${mod.ref}): ist im Profil aktiviert, aber noch nicht heruntergeladen/installiert.`);
+    }
+  }
+  checks.push(`${installedCount} empfohlene Mod(s) geprueft.`);
+
+  const patchDir = path.join(installDir, 'FactoryGame', 'Configs', 'ContentLib', 'RecipePatches');
+  if (fs.existsSync(patchDir)) {
+    const files = fs.readdirSync(patchDir).filter((f) => f.endsWith('.json'));
+    let badJson = 0;
+    for (const f of files) {
+      try {
+        JSON.parse(fs.readFileSync(path.join(patchDir, f), 'utf8').replace(/^\uFEFF/, ''));
+      } catch {
+        badJson += 1;
+        issues.push(`Beschaedigte Rezept-Datei: ${f}`);
+      }
+    }
+    if (badJson === 0 && files.length > 0) {
+      checks.push(`${files.length} ContentLib-Patch-Datei(en) sind gueltig.`);
+    }
+  }
+
+  return { ok: issues.length === 0, issues, checks, installedCount };
 }
 
 module.exports = {
@@ -670,5 +779,7 @@ module.exports = {
   ensureCli,
   installModPack,
   toggleSingleMod,
+  uninstallAllMods,
+  verifyMods,
   setVanillaMode
 };
