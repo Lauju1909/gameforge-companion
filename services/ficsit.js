@@ -112,13 +112,13 @@ function getBinPath(userDataDir) {
 
 function getFicsitConfigDir() {
   if (IS_LINUX) {
-    const xdgCfg = process.env.XDG_CONFIG_HOME || path.join(os.homedir(), '.config');
-    const cfgDir = path.join(xdgCfg, 'ficsit');
-    const localShare = path.join(os.homedir(), '.local', 'share', 'ficsit');
-    if (!fs.existsSync(path.join(cfgDir, 'profiles.json')) && fs.existsSync(path.join(localShare, 'profiles.json'))) {
-      return localShare;
+    const home = os.homedir();
+    const nativeDir = path.join(home, '.local', 'share', 'ficsit');
+    const flatpakDir = path.join(home, '.var', 'app', 'com.ficsit.SatisfactoryModManager', 'data', 'ficsit');
+    if (!fs.existsSync(path.join(nativeDir, 'profiles.json')) && fs.existsSync(path.join(flatpakDir, 'profiles.json'))) {
+      return flatpakDir;
     }
-    return cfgDir;
+    return nativeDir;
   }
   const appData = process.env.APPDATA || path.join(os.homedir(), 'AppData', 'Roaming');
   return path.join(appData, 'ficsit');
