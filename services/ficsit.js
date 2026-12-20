@@ -509,6 +509,9 @@ function extractBundledModZip(zipPath, destDir) {
 async function installBundledMod(modRef, installDir, push = () => {}) {
   const def = getBundledModDef(modRef);
   if (!def) return;
+  if (IS_LINUX) {
+    throw new Error(`${def.name} enthaelt aktuell nur die Windows-Version (Linux-Build folgt noch).`);
+  }
   const zipPath = path.join(__dirname, '..', 'mods', def.zipFile);
   const destDir = path.join(installDir, 'FactoryGame', 'Mods', modRef);
   push({ percent: 90, step: `Installiere ${def.name}...`, log: `[Bundled] Entpacke ${def.zipFile} -> ${destDir}` });

@@ -12,6 +12,45 @@ const ficsit = require('./services/ficsit');
 const updater = require('./services/updater');
 const diagnostics = require('./services/diagnostics');
 
+try {
+  diagnostics.setQueueDir(app.getPath('userData'));
+} catch {}
+
+process.on('uncaughtException', (err) => {
+  diagnostics.recordError('main:uncaughtException', err);
+  try {
+    const rep = diagnostics.createBugReport({
+      title: `App-Absturz: ${err?.message || 'uncaughtException'}`,
+      game: 'App',
+      description: `Automatischer Absturzbericht (uncaughtException):\n${err?.stack || err}`,
+      includeLogs: true,
+      appVersion: updater.getLocalVersion()
+    });
+    diagnostics.sendToNtfy({
+      title: `App-Absturz: ${err?.message || 'uncaughtException'}`,
+      game: 'App',
+      description: err?.stack || String(err),
+      reportFile: rep.reportFile,
+      fullReport: rep.fullReport
+    }).catch(() => {
+      diagnostics.queuePendingReport({
+        title: `App-Absturz: ${err?.message || 'uncaughtException'}`,
+        game: 'App',
+        reportFile: rep.reportFile,
+        fullReport: rep.fullReport
+      });
+    });
+  } catch {}
+});
+
+process.on('unhandledRejection', (reason) => {
+  diagnostics.recordError('main:unhandledRejection', reason);
+});
+
+setTimeout(() => {
+  diagnostics.flushPendingReports().catch(() => {});
+}, 6000);
+
 let mainWindow = null;
 let overlayWindow = null;
 let isPinned = false;
@@ -992,13 +1031,21 @@ ipcMain.handle('diagnostics:createReport', async (_event, payload) => {
 
   let ntfyResult = null;
   if (payload?.sendDirect) {
-    ntfyResult = await diagnostics.sendToNtfy({
+    const ntfyPayload = {
       title: payload?.title,
       game: payload?.game,
       description: payload?.description,
       reportFile: report.reportFile,
       fullReport: report.fullReport
-    });
+    };
+    try {
+      ntfyResult = await diagnostics.sendToNtfy(ntfyPayload);
+      await diagnostics.flushPendingReports();
+    } catch (err) {
+      diagnostics.recordError('diagnostics:sendToNtfy', err);
+      diagnostics.queuePendingReport(ntfyPayload);
+      ntfyResult = { sent: false, queued: true, error: err.message };
+    }
   }
 
   if (payload?.openGithub) {

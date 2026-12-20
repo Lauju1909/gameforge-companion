@@ -1,5 +1,15 @@
 [
   {
+    "version": "3.30.0",
+    "date": "2026-12-20",
+    "title": "Zuverlaessigere Fehlerberichte, Crash-Erfassung & Abwaertskompatibilitaet",
+    "changes": [
+      "Fehlerberichte erfassen jetzt automatisch alle App-Abstuerze (uncaughtException / unhandledRejection), Satisfactory-Crash-Berichte (CrashContext.runtime-xml), Proton-Logs sowie Meldungen aller installierten Mods inkl. GameForgeHotel.",
+      "Offline-Warteschlange fuer Fehlerberichte: Falls beim Senden kurz kein Internet da ist, wird der Bericht gespeichert und beim naechsten Start automatisch nachgesendet, damit kein Fehler verloren geht.",
+      "Volle Abwaertskompatibilitaet fuer aeltere Profile, Einstellungen und GameForgeHotel-Mod-Installationen."
+    ]
+  },
+  {
     "version": "3.29.0",
     "date": "2026-12-20",
     "title": "Neuer Mod: GameForge Hotel, Restaurant & Weihnachten (23 Moebel auf Deutsch)",

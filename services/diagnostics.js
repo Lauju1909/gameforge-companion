@@ -16,6 +16,34 @@ function sanitizeText(text) {
 
 const actionHistory = [];
 const MAX_ACTION_HISTORY = 120;
+const errorHistory = [];
+const MAX_ERROR_HISTORY = 80;
+let pendingQueueDir = null;
+
+function setQueueDir(dir) {
+  pendingQueueDir = dir || null;
+}
+
+function recordError(source, errOrMsg, extra = null) {
+  try {
+    const msg = errOrMsg && errOrMsg.stack ? errOrMsg.stack : String(errOrMsg || 'Unbekannter Fehler');
+    errorHistory.push({
+      time: new Date().toISOString(),
+      source: String(source || 'app'),
+      message: sanitizeText(msg).slice(0, 1500),
+      extra: extra ? sanitizeText(JSON.stringify(extra)).slice(0, 500) : undefined
+    });
+    if (errorHistory.length > MAX_ERROR_HISTORY) {
+      errorHistory.splice(0, errorHistory.length - MAX_ERROR_HISTORY);
+    }
+  } catch {
+    // ignore
+  }
+}
+
+function getErrorHistory() {
+  return [...errorHistory];
+}
 
 function recordAction(action, payload = null, result = null) {
   try {
@@ -65,7 +93,7 @@ function readContentLibLines(filePath, maxLines = 250) {
       }
     }
     const general = allLines
-      .filter((line) => /ContentLib|RecipePatch|SchematicPatch|LogSML|EasyCheat|UtilityMod|Error:|Warning:/i.test(line))
+      .filter((line) => /ContentLib|RecipePatch|SchematicPatch|LogSML|LogSatisfactoryModLoader|GameForgeHotel|Cartograph|CurveBuilder|PioneerCaveSurvey|ViewThroughCollectibles|MapTeleport|GamesOMGTeleport|FlexSplines|AutoSort|ShortenHardDriveResearch|Togglepack|EasyCheat|UtilityMod|Fatal|Ensure condition failed|Error:|Warning:/i.test(line))
       .filter((line) => !/LogEOSSDK|LogHttp|LogSynthBenchmark|Loading Assets of Mod:|GameForge_Build_/i.test(line));
     const combined = [...out, ...general];
     if (!combined.length) return null;
@@ -131,6 +159,44 @@ function getGameLogPaths() {
       path: path.join(localLow, 'Ludeon Studios', 'RimWorld by Ludeon Studios', 'Player-prev.log')
     }
   ];
+
+  // Linux Steam Proton Satisfactory log
+  if (process.platform === 'linux') {
+    const protonLog = path.join(
+      os.homedir(),
+      '.local', 'share', 'Steam', 'steamapps', 'compatdata', '526870', 'pfx',
+      'drive_c', 'users', 'steamuser', 'AppData', 'Local', 'FactoryGame', 'Saved', 'Logs', 'FactoryGame.log'
+    );
+    list.unshift({
+      id: 'satisfactory-proton',
+      label: 'Satisfactory Proton Log (FactoryGame.log)',
+      path: protonLog
+    });
+  }
+
+  // Also include the newest Satisfactory CrashContext if a crash occurred
+  const sfCrashDir = path.join(localAppData, 'FactoryGame', 'Saved', 'Crashes');
+  if (fs.existsSync(sfCrashDir)) {
+    try {
+      const crashFolders = fs
+        .readdirSync(sfCrashDir, { withFileTypes: true })
+        .filter((d) => d.isDirectory())
+        .map((d) => ({ name: d.name, mtime: fs.statSync(path.join(sfCrashDir, d.name)).mtimeMs }))
+        .sort((a, b) => b.mtime - a.mtime);
+      if (crashFolders.length) {
+        const ctxXml = path.join(sfCrashDir, crashFolders[0].name, 'CrashContext.runtime-xml');
+        if (fs.existsSync(ctxXml)) {
+          list.unshift({
+            id: 'satisfactory-crash',
+            label: `Satisfactory Absturz-Bericht (${crashFolders[0].name})`,
+            path: ctxXml
+          });
+        }
+      }
+    } catch {
+      // ignore
+    }
+  }
 
   // Also include the newest backup FactoryGame-backup-*.log if present
   const sfLogsDir = path.join(localAppData, 'FactoryGame', 'Saved', 'Logs');
@@ -198,6 +264,15 @@ function createBugReport({
   ];
 
   const collectedLogs = [];
+  if (errorHistory.length) {
+    sections.push(
+      '',
+      `## Automatisch erfasste App- & Mod-Fehler (letzte ${errorHistory.length})`,
+      '```json',
+      sanitizeText(JSON.stringify(errorHistory, null, 2)),
+      '```'
+    );
+  }
   if (actionHistory.length) {
     sections.push(
       '',
@@ -261,12 +336,17 @@ function sendToNtfy({ title, game, description, reportFile, fullReport }) {
   return new Promise((resolve, reject) => {
     const cleanTitle = `[${game || 'App'}] ${String(title || 'Fehlerbericht').replace(/[^\x20-\x7E]/g, '')}`.slice(0, 100);
     const filename = path.basename(reportFile || 'Fehlerbericht.txt');
-    const bodyBuf = Buffer.from(fullReport || description || 'Fehlerbericht', 'utf8');
+    let rawText = String(fullReport || description || 'Fehlerbericht');
+    if (Buffer.byteLength(rawText, 'utf8') > 900 * 1024) {
+      rawText = rawText.slice(0, 450000) + '\n\n...[Gekuerzt wegen 900KB Upload-Limit]...\n\n' + rawText.slice(-350000);
+    }
+    const bodyBuf = Buffer.from(rawText, 'utf8');
 
     const req = https.request(
       NTFY_URL,
       {
         method: 'PUT',
+        timeout: 15000,
         headers: {
           Title: cleanTitle,
           Filename: filename,
@@ -292,18 +372,68 @@ function sendToNtfy({ title, game, description, reportFile, fullReport }) {
       }
     );
 
+    req.on('timeout', () => req.destroy(new Error('ntfy.sh Zeitueberschreitung (15s)')));
     req.on('error', reject);
     req.write(bodyBuf);
     req.end();
   });
 }
 
+function queuePendingReport(payload) {
+  if (!pendingQueueDir) return;
+  try {
+    const qFile = path.join(pendingQueueDir, 'pending-bug-reports.json');
+    let arr = [];
+    if (fs.existsSync(qFile)) {
+      try { arr = JSON.parse(fs.readFileSync(qFile, 'utf8')); } catch { arr = []; }
+    }
+    if (!Array.isArray(arr)) arr = [];
+    arr.push({ ...payload, queuedAt: new Date().toISOString() });
+    if (arr.length > 10) arr = arr.slice(-10);
+    fs.mkdirSync(pendingQueueDir, { recursive: true });
+    fs.writeFileSync(qFile, JSON.stringify(arr, null, 2), 'utf8');
+  } catch {}
+}
+
+async function flushPendingReports() {
+  if (!pendingQueueDir) return 0;
+  const qFile = path.join(pendingQueueDir, 'pending-bug-reports.json');
+  if (!fs.existsSync(qFile)) return 0;
+  let arr = [];
+  try { arr = JSON.parse(fs.readFileSync(qFile, 'utf8')); } catch { return 0; }
+  if (!Array.isArray(arr) || !arr.length) return 0;
+
+  const remaining = [];
+  let sentCount = 0;
+  for (const item of arr) {
+    try {
+      await sendToNtfy(item);
+      sentCount++;
+    } catch {
+      remaining.push(item);
+    }
+  }
+  try {
+    if (remaining.length) {
+      fs.writeFileSync(qFile, JSON.stringify(remaining, null, 2), 'utf8');
+    } else {
+      fs.unlinkSync(qFile);
+    }
+  } catch {}
+  return sentCount;
+}
+
 module.exports = {
   NTFY_TOPIC,
   NTFY_URL,
+  setQueueDir,
   recordAction,
   getActionHistory,
+  recordError,
+  getErrorHistory,
   listAvailableLogs,
   createBugReport,
-  sendToNtfy
+  sendToNtfy,
+  queuePendingReport,
+  flushPendingReports
 };
