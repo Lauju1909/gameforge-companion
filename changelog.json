@@ -1,5 +1,14 @@
 [
   {
+    "version": "3.28.2",
+    "date": "2026-12-20",
+    "title": "100% kompatibel mit Satisfactory Mod Manager (SMM) unter Linux",
+    "changes": [
+      "Verwendet unter Linux exakt denselben Mod-Manager-Ordner (~/.local/share/ficsit bzw. Flatpak-SMM) wie Satisfactory Mod Manager & ficsit-cli.",
+      "Alle Profile, Mods und Vanilla-Umschaltungen bleiben zwischen GameForge Companion und dem Linux Mod-Manager vollstaendig synchron."
+    ]
+  },
+  {
     "version": "3.28.1",
     "date": "2026-12-20",
     "title": "Linux AppImage Build-Fix + volle Linux- & Steam-Proton-Unterstuetzung",
