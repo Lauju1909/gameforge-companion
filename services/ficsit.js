@@ -103,6 +103,16 @@ const RECOMMENDED_MODS = [
     desc: 'Wofuer: Wechselt mit nur einer Taste sofort zwischen Jetpack und Hoverpack hin und her.',
     timing: 'Vor Spielstart',
     core: false
+  },
+  {
+    ref: 'GameForgeHotel',
+    name: 'Hotel, Restaurant & Weihnachten (GameForgeHotel)',
+    desc: 'Wofuer: 23 interagierbare Hotel-, Restaurant- und Weihnachtsmoebel komplett auf Deutsch (Betten, Stuehle, Sofa, gedeckte Tische mit Essen, Kamin, Weihnachtsbaum, Schneemann, Geschenke, Adventskranz, Lampen & Lichterketten).',
+    warning: 'Hinweis: Fuegt dem Spiel eigene Moebel hinzu (bei grossen Spiel-Updates ueber GameForge aktualisieren).',
+    timing: 'Vor Spielstart',
+    core: false,
+    bundled: true,
+    zipFile: 'GameForgeHotel-Windows.zip'
   }
 ];
 
@@ -464,6 +474,56 @@ async function getStatus(userDataDir, installDir = null) {
   };
 }
 
+function getBundledModDef(modRef) {
+  return RECOMMENDED_MODS.find((m) => m.ref === modRef && m.bundled) || null;
+}
+
+function isBundledMod(modRef) {
+  return Boolean(getBundledModDef(modRef));
+}
+
+function extractBundledModZip(zipPath, destDir) {
+  return new Promise((resolve, reject) => {
+    if (!fs.existsSync(zipPath)) {
+      return reject(new Error(`Gebündelte Mod-Datei nicht gefunden: ${zipPath}`));
+    }
+    if (fs.existsSync(destDir)) {
+      try { fs.rmSync(destDir, { recursive: true, force: true }); } catch {}
+    }
+    fs.mkdirSync(destDir, { recursive: true });
+    const cmd = IS_LINUX ? 'unzip' : 'powershell.exe';
+    const args = IS_LINUX
+      ? ['-o', zipPath, '-d', destDir]
+      : ['-NoProfile', '-Command', `Expand-Archive -Path '${zipPath.replace(/'/g, "''")}' -DestinationPath '${destDir.replace(/'/g, "''")}' -Force`];
+    const child = spawn(cmd, args, { windowsHide: true });
+    let err = '';
+    child.stderr.on('data', (d) => { err += d.toString(); });
+    child.on('error', reject);
+    child.on('close', (code) => {
+      if (code !== 0) return reject(new Error(`Entpacken fehlgeschlagen (Code ${code}): ${err}`));
+      resolve(destDir);
+    });
+  });
+}
+
+async function installBundledMod(modRef, installDir, push = () => {}) {
+  const def = getBundledModDef(modRef);
+  if (!def) return;
+  const zipPath = path.join(__dirname, '..', 'mods', def.zipFile);
+  const destDir = path.join(installDir, 'FactoryGame', 'Mods', modRef);
+  push({ percent: 90, step: `Installiere ${def.name}...`, log: `[Bundled] Entpacke ${def.zipFile} -> ${destDir}` });
+  await extractBundledModZip(zipPath, destDir);
+  push({ percent: 95, step: `${modRef} installiert.`, log: `[Bundled] ${modRef} erfolgreich installiert.` });
+}
+
+function uninstallBundledMod(modRef, installDir, push = () => {}) {
+  const destDir = path.join(installDir, 'FactoryGame', 'Mods', modRef);
+  if (fs.existsSync(destDir)) {
+    fs.rmSync(destDir, { recursive: true, force: true });
+    push({ percent: 95, step: `${modRef} entfernt.`, log: `[Bundled] ${destDir} entfernt.` });
+  }
+}
+
 async function installModPack(
   userDataDir,
   modRefs = ['ContentLib', 'UtilityMod', 'EasyCheat'],
@@ -520,12 +580,15 @@ async function installModPack(
     });
   }
 
+  const remoteRefs = modRefs.filter((r) => !isBundledMod(r));
+  const bundledRefs = modRefs.filter((r) => isBundledMod(r));
+
   push({
     percent: 58,
     step: `Aktualisiere Profil "${activeProfile}" (${modRefs.join(', ')})...`,
-    log: `[Profil] Aktiviere ${modRefs.join(', ')} in "${activeProfile}"`
+    log: `[Profil] Aktiviere ${remoteRefs.join(', ')} in "${activeProfile}"`
   });
-  updateFicsitProfile(modRefs, activeProfile, true, syncRecommended);
+  updateFicsitProfile(remoteRefs, activeProfile, true, syncRecommended);
 
   push({
     percent: 68,
@@ -540,6 +603,17 @@ async function installModPack(
       log: line
     });
   });
+
+  for (const bRef of bundledRefs) {
+    await installBundledMod(bRef, installDir, push);
+  }
+  if (syncRecommended) {
+    for (const def of RECOMMENDED_MODS.filter((m) => m.bundled)) {
+      if (!bundledRefs.includes(def.ref)) {
+        uninstallBundledMod(def.ref, installDir, push);
+      }
+    }
+  }
 
   push({
     percent: 92,
@@ -639,6 +713,27 @@ async function toggleSingleMod(
     await runCliStreaming(binPath, ['installation', 'set-vanilla', installDir, '--off'], (line) => {
       push({ percent: 56, step: 'Mod-Modus aktiviert.', log: line });
     });
+  }
+
+  if (isBundledMod(cleanRef)) {
+    if (enabled) {
+      const smlDir = path.join(installDir, 'FactoryGame', 'Mods', 'SML');
+      if (!fs.existsSync(smlDir)) {
+        updateFicsitProfile([], activeProfile, true, false);
+        await runCliStreaming(binPath, ['apply'], (line) => {
+          push({ percent: 75, step: 'Installiere SML Mod-Loader...', log: line });
+        });
+      }
+      await installBundledMod(cleanRef, installDir, push);
+    } else {
+      uninstallBundledMod(cleanRef, installDir, push);
+    }
+    push({
+      percent: 100,
+      step: enabled ? `${cleanRef} ist jetzt aktiv!` : `${cleanRef} wurde sauber deinstalliert!`,
+      log: `[OK] ${cleanRef} -> ${enabled ? 'aktiv' : 'deinstalliert'}`
+    });
+    return { success: true, modRef: cleanRef, enabled, profile: activeProfile, removeFromProfile, logs };
   }
 
   push({

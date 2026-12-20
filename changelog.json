@@ -1,5 +1,14 @@
 [
   {
+    "version": "3.29.0",
+    "date": "2026-12-20",
+    "title": "Neuer Mod: GameForge Hotel, Restaurant & Weihnachten (23 Moebel auf Deutsch)",
+    "changes": [
+      "Der eigene Mod 'GameForgeHotel' (23 interagierbare Hotel-, Restaurant- & Weihnachtsmoebel komplett auf Deutsch) kann jetzt direkt in GameForge Companion aktiviert und installiert werden.",
+      "Enthaelt Betten (Ausruhen & Heilen), Stuehle, Sessel, Sofa, gedeckte Tische mit Essen, Rezeption mit Klingel, Kleiderschrank, Nachttisch, Gepaeckwagen, Teppich, Stehlampe, Kronleuchter, Wandlampe, farbwechselnde Lichterketten, Weihnachtsbaum, Schneemann, Geschenke, Adventskranz und Kamin."
+    ]
+  },
+  {
     "version": "3.28.2",
     "date": "2026-12-20",
     "title": "100% kompatibel mit Satisfactory Mod Manager (SMM) unter Linux",
