@@ -1,5 +1,15 @@
 [
   {
+    "version": "3.28.0",
+    "date": "2026-12-20",
+    "title": "Volle Linux- & Steam-Proton-Unterstuetzung (AppImage)",
+    "changes": [
+      "GameForge Companion laeuft jetzt auch direkt unter Linux (inkl. eigenem .AppImage-Download & Linux Auto-Updater).",
+      "Automatische Erkennung von Linux-Steam-Bibliotheken (inkl. Flatpak Steam) sowie Satisfactory unter Steam Proton (compatdata/526870), Factorio (~/.factorio) und RimWorld.",
+      "Laedt unter Linux automatisch die passende ficsit-cli (ficsit_linux_amd64) herunter, sodass alle Satisfactory-Mods auch unter Linux/Steam Proton komplett funktionieren."
+    ]
+  },
+  {
     "version": "3.27.0",
     "date": "2026-12-19",
     "title": "Automatische Fehler-Reparatur bei „2. Installierte Mods“",

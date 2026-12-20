@@ -87,6 +87,16 @@ function watchGameProcessAndShowOverlay(gameId, gameLabel, items) {
       clearInterval(timer);
       return;
     }
+    if (process.platform !== 'win32') {
+      const linuxTerm = gameId === 'factorio' ? 'factorio' : gameId === 'rimworld' ? 'RimWorld' : 'FactoryGame';
+      execFile('pgrep', ['-f', linuxTerm], (err, stdout) => {
+        if (!err && String(stdout || '').trim()) {
+          clearInterval(timer);
+          setTimeout(() => showInGameOverlay(gameLabel, items), 5000);
+        }
+      });
+      return;
+    }
     execFile(
       'powershell.exe',
       [

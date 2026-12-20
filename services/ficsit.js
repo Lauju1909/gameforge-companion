@@ -4,8 +4,12 @@ const os = require('os');
 const https = require('https');
 const { spawn } = require('child_process');
 
-const FICSIT_RELEASE_URL =
-  'https://github.com/satisfactorymodding/ficsit-cli/releases/download/v0.7.1/ficsit_windows_amd64.exe';
+const IS_LINUX = process.platform === 'linux';
+const FICSIT_RELEASE_URL = IS_LINUX
+  ? process.arch === 'arm64'
+    ? 'https://github.com/satisfactorymodding/ficsit-cli/releases/download/v0.7.1/ficsit_linux_arm64'
+    : 'https://github.com/satisfactorymodding/ficsit-cli/releases/download/v0.7.1/ficsit_linux_amd64'
+  : 'https://github.com/satisfactorymodding/ficsit-cli/releases/download/v0.7.1/ficsit_windows_amd64.exe';
 
 const RECOMMENDED_MODS = [
   {
@@ -103,16 +107,26 @@ const RECOMMENDED_MODS = [
 ];
 
 function getBinPath(userDataDir) {
-  return path.join(userDataDir, 'bin', 'ficsit.exe');
+  return path.join(userDataDir, 'bin', IS_LINUX ? 'ficsit' : 'ficsit.exe');
 }
 
 function getFicsitConfigDir() {
+  if (IS_LINUX) {
+    const xdgCfg = process.env.XDG_CONFIG_HOME || path.join(os.homedir(), '.config');
+    const cfgDir = path.join(xdgCfg, 'ficsit');
+    const localShare = path.join(os.homedir(), '.local', 'share', 'ficsit');
+    if (!fs.existsSync(path.join(cfgDir, 'profiles.json')) && fs.existsSync(path.join(localShare, 'profiles.json'))) {
+      return localShare;
+    }
+    return cfgDir;
+  }
   const appData = process.env.APPDATA || path.join(os.homedir(), 'AppData', 'Roaming');
   return path.join(appData, 'ficsit');
 }
 
 function normalizeWinPath(p) {
-  return path.resolve(String(p || '')).toLowerCase().replace(/[\\/]+$/, '');
+  const resolved = path.resolve(String(p || '')).replace(/[\\/]+$/, '');
+  return IS_LINUX ? resolved : resolved.toLowerCase();
 }
 
 function readJsonSafe(filePath) {
@@ -209,6 +223,9 @@ async function ensureCli(userDataDir, emit = () => {}) {
   });
 
   emit({ percent: 30, step: 'ficsit-cli heruntergeladen.', log: `[OK] Gespeichert unter ${binPath}` });
+  if (IS_LINUX) {
+    try { fs.chmodSync(binPath, 0o755); } catch {}
+  }
   return binPath;
 }
 

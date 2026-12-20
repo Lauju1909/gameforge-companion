@@ -153,8 +153,10 @@ async function checkForUpdates() {
   const localVersion = getLocalVersion();
   const release = await fetchJson(LATEST_RELEASE_API);
   const remoteVersion = String(release.tag_name || localVersion).replace(/^v/i, '');
+  const isLinux = process.platform === 'linux';
+  const targetExt = isLinux ? '.appimage' : '.exe';
   const exeAsset = (release.assets || []).find((a) =>
-    String(a.name || '').toLowerCase().endsWith('.exe')
+    String(a.name || '').toLowerCase().endsWith(targetExt)
   );
 
   const updateAvailable = isNewerVersion(remoteVersion, localVersion) && Boolean(exeAsset);
@@ -193,6 +195,21 @@ function getCurrentExePath() {
 }
 
 function createDesktopShortcut(targetExe = getCurrentExePath()) {
+  if (process.platform === 'linux') {
+    const desktopDir = path.join(os.homedir(), 'Desktop');
+    const appsDir = path.join(os.homedir(), '.local', 'share', 'applications');
+    fs.mkdirSync(appsDir, { recursive: true });
+    const entry = `[Desktop Entry]\nType=Application\nName=GameForge Companion\nExec="${targetExe}"\nTerminal=false\nCategories=Game;Utility;\n`;
+    const desktopFile = path.join(appsDir, 'gameforge-companion.desktop');
+    fs.writeFileSync(desktopFile, entry, 'utf8');
+    try { fs.chmodSync(desktopFile, 0o755); } catch {}
+    if (fs.existsSync(desktopDir)) {
+      const userDesk = path.join(desktopDir, 'GameForge-Companion.desktop');
+      fs.writeFileSync(userDesk, entry, 'utf8');
+      try { fs.chmodSync(userDesk, 0o755); } catch {}
+    }
+    return Promise.resolve({ created: true, lnkPath: desktopFile, targetExe });
+  }
   return new Promise((resolve, reject) => {
     const lnkPath = getDesktopShortcutPath();
     const safeLnk = lnkPath.replace(/'/g, "''");
