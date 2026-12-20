@@ -1,11 +1,12 @@
 {
   "name": "gameforge-companion",
-  "version": "3.27.0",
+  "version": "3.28.0",
   "description": "Singleplayer Game Companion & Trainer UI for Satisfactory, Factorio, and RimWorld with GitHub Auto-Updater",
   "main": "main.js",
   "scripts": {
     "start": "electron .",
-    "build:exe": "electron-builder --win portable"
+    "build:exe": "electron-builder --win portable",
+    "build:linux": "electron-builder --linux AppImage"
   },
   "repository": {
     "type": "git",
@@ -40,6 +41,18 @@
     },
     "portable": {
       "artifactName": "GameForge-Companion-${version}.exe"
+    },
+    "linux": {
+      "target": [
+        {
+          "target": "AppImage",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "category": "Utility",
+      "artifactName": "GameForge-Companion-${version}.AppImage"
     }
   },
   "devDependencies": {

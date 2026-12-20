@@ -8,17 +8,19 @@ const STEAM_APP_IDS = {
   rimworld: '294100'
 };
 
+const IS_LINUX = process.platform === 'linux';
+
 const GAME_EXE_CANDIDATES = {
   satisfactory: [
     'FactoryGameSteam.exe',
     'FactoryGame.exe'
   ],
-  factorio: [
-    path.join('bin', 'x64', 'factorio.exe')
-  ],
-  rimworld: [
-    'RimWorldWin64.exe'
-  ]
+  factorio: IS_LINUX
+    ? [path.join('bin', 'x64', 'factorio'), path.join('bin', 'x64', 'factorio.exe')]
+    : [path.join('bin', 'x64', 'factorio.exe')],
+  rimworld: IS_LINUX
+    ? ['RimWorldLinux', 'RimWorldLinux.x86_64', 'RimWorldWin64.exe']
+    : ['RimWorldWin64.exe']
 };
 
 const GAME_FOLDER_NAMES = {
@@ -28,13 +30,20 @@ const GAME_FOLDER_NAMES = {
 };
 
 function getSteamLibraries() {
-  const roots = [
-    'C:\\Program Files (x86)\\Steam',
-    'C:\\Program Files\\Steam',
-    'D:\\Steam',
-    'D:\\SteamLibrary',
-    'E:\\SteamLibrary'
-  ];
+  const roots = IS_LINUX
+    ? [
+        path.join(os.homedir(), '.local', 'share', 'Steam'),
+        path.join(os.homedir(), '.steam', 'steam'),
+        path.join(os.homedir(), '.steam', 'root'),
+        path.join(os.homedir(), '.var', 'app', 'com.valvesoftware.Steam', '.local', 'share', 'Steam')
+      ]
+    : [
+        'C:\\Program Files (x86)\\Steam',
+        'C:\\Program Files\\Steam',
+        'D:\\Steam',
+        'D:\\SteamLibrary',
+        'E:\\SteamLibrary'
+      ];
 
   const libs = new Set();
 
@@ -47,7 +56,7 @@ function getSteamLibraries() {
           const content = fs.readFileSync(vdfPath, 'utf8');
           const matches = content.matchAll(/"path"\s+"([^"]+)"/g);
           for (const m of matches) {
-            const p = m[1].replace(/\\\\/g, '\\');
+            const p = m[1].replace(/\\\\/g, path.sep);
             if (fs.existsSync(p)) {
               libs.add(p);
             }
@@ -91,6 +100,76 @@ function findGameExecutable(gameId) {
 }
 
 function getDefaultDataPaths() {
+  if (IS_LINUX) {
+    const home = os.homedir();
+    const libs = getSteamLibraries();
+    let satisfactoryBase = path.join(
+      home,
+      '.local',
+      'share',
+      'Steam',
+      'steamapps',
+      'compatdata',
+      '526870',
+      'pfx',
+      'drive_c',
+      'users',
+      'steamuser',
+      'AppData',
+      'Local',
+      'FactoryGame',
+      'Saved'
+    );
+    for (const lib of libs) {
+      const candidate = path.join(
+        lib,
+        'steamapps',
+        'compatdata',
+        '526870',
+        'pfx',
+        'drive_c',
+        'users',
+        'steamuser',
+        'AppData',
+        'Local',
+        'FactoryGame',
+        'Saved'
+      );
+      if (fs.existsSync(candidate)) {
+        satisfactoryBase = candidate;
+        break;
+      }
+    }
+
+    const factorioNative = path.join(home, '.factorio');
+    const factorioFlatpak = path.join(home, '.var', 'app', 'com.valvesoftware.Steam', '.factorio');
+    const factorioBase = fs.existsSync(factorioNative) || !fs.existsSync(factorioFlatpak) ? factorioNative : factorioFlatpak;
+
+    const rwNative = path.join(home, '.config', 'unity3d', 'Ludeon Studios', 'RimWorld by Ludeon Studios');
+    const rwFlatpak = path.join(home, '.var', 'app', 'com.valvesoftware.Steam', '.config', 'unity3d', 'Ludeon Studios', 'RimWorld by Ludeon Studios');
+    const rimworldBase = fs.existsSync(rwNative) || !fs.existsSync(rwFlatpak) ? rwNative : rwFlatpak;
+
+    return {
+      satisfactory: {
+        baseDir: satisfactoryBase,
+        savesDir: path.join(satisfactoryBase, 'SaveGames'),
+        blueprintsDir: path.join(satisfactoryBase, 'SaveGames', 'blueprints'),
+        configDir: path.join(satisfactoryBase, 'Config', 'Windows')
+      },
+      factorio: {
+        baseDir: factorioBase,
+        modsDir: path.join(factorioBase, 'mods'),
+        savesDir: path.join(factorioBase, 'saves')
+      },
+      rimworld: {
+        baseDir: rimworldBase,
+        savesDir: path.join(rimworldBase, 'Saves'),
+        configDir: path.join(rimworldBase, 'Config'),
+        prefsFile: path.join(rimworldBase, 'Config', 'Prefs.xml')
+      }
+    };
+  }
+
   const appData = process.env.APPDATA || path.join(os.homedir(), 'AppData', 'Roaming');
   const localAppData = process.env.LOCALAPPDATA || path.join(os.homedir(), 'AppData', 'Local');
   const localLow = path.join(os.homedir(), 'AppData', 'LocalLow');

@@ -251,8 +251,12 @@ function backupSave(savePath, savesDir) {
 
 function sendInGameCommand(command) {
   return new Promise((resolve) => {
-    const safeCmd = String(command || '').replace(/'/g, "''");
-    if (!safeCmd) return resolve({ sent: false, reason: 'Kein Befehl angegeben.' });
+    const rawCmd = String(command || '').trim();
+    if (!rawCmd) return resolve({ sent: false, reason: 'Kein Befehl angegeben.' });
+    if (process.platform !== 'win32') {
+      return resolve({ sent: false, reason: 'Unter Linux wurde der Befehl in die Zwischenablage kopiert (im Spiel Enter & Strg+V druecken).' });
+    }
+    const safeCmd = rawCmd.replace(/'/g, "''");
 
     const psScript = `
 $proc = Get-Process -Name "FactoryGame*" -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 } | Select-Object -First 1
