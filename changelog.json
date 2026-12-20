@@ -1,5 +1,14 @@
 [
   {
+    "version": "3.28.1",
+    "date": "2026-12-20",
+    "title": "Linux AppImage Build-Fix + volle Linux- & Steam-Proton-Unterstuetzung",
+    "changes": [
+      "Fehler im Linux-AppImage-Build behoben, sodass ab sofort bei jedem Release sowohl die Windows-.exe als auch die Linux-.AppImage veroeffentlicht werden.",
+      "Automatische Erkennung von Linux-Steam-Bibliotheken (inkl. Flatpak Steam), Satisfactory unter Steam Proton, Factorio und RimWorld."
+    ]
+  },
+  {
     "version": "3.28.0",
     "date": "2026-12-20",
     "title": "Volle Linux- & Steam-Proton-Unterstuetzung (AppImage)",
